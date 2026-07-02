@@ -21,10 +21,19 @@ async function getUnifiedData() {
                         (payload.head_commit && payload.head_commit.timestamp) || 
                         row.created_at;
 
+      let commitCount = 1;
+      try {
+        const commits = payload.commits || (payload.payload && payload.payload.commits) || [];
+        if (Array.isArray(commits) && commits.length > 0) {
+          commitCount = commits.length;
+        }
+      } catch (e) {}
+
       return {
         repo: row.repo,
         author: row.author,
         payload: row.payload,
+        commitCount,
         timestamp: new Date(eventTime).getTime() / 1000
       };
     });
@@ -58,14 +67,14 @@ async function getUnifiedData() {
     }
 
     events.forEach(event => {
-      repoStats[event.repo] = (repoStats[event.repo] || 0) + 1;
+      repoStats[event.repo] = (repoStats[event.repo] || 0) + event.commitCount;
       
       const eventDate = new Date(event.timestamp * 1000);
       const dateKey = eventDate.getUTCFullYear() + '-' + (eventDate.getUTCMonth() + 1) + '-' + eventDate.getUTCDate();
       
       if (dateToDay[dateKey]) {
         const dayName = dateToDay[dateKey];
-        dailyStats[dayName] = (dailyStats[dayName] || 0) + 1;
+        dailyStats[dayName] = (dailyStats[dayName] || 0) + event.commitCount;
       }
     });
     const orderedDailyStats = last7Days.map(dateStr => ({
@@ -73,14 +82,16 @@ async function getUnifiedData() {
       count: dailyStats[dateToDay[dateStr]] || 0
     }));
 
-    return { repoStats, orderedDailyStats, total: events.length, events };
+    const totalCommits = events.reduce((acc, e) => acc + e.commitCount, 0);
+
+    return { repoStats, orderedDailyStats, total: totalCommits, events };
   } catch (e) {
     console.error('Stats UnifiedData Error:', e);
     return { repoStats: {}, orderedDailyStats: [], total: 0, events: [] };
   }
 }
 export default async function StatsPage() {
-  const { repoStats, orderedDailyStats, total } = await getUnifiedData();
+  const { repoStats, orderedDailyStats, total, events } = await getUnifiedData();
   const maxCount = Math.max(...orderedDailyStats.map(d => d.count), 1);
 
   const today = new Date();
@@ -188,32 +199,56 @@ export default async function StatsPage() {
         </section>
       </div>
 
-      {/* Activity Pulse - Fixed visibility */}
-      <section className="p-6 border border-vscode-border rounded-sm bg-vscode-sidebar/5">
-        <h2 className="text-xs font-bold uppercase tracking-widest flex items-center gap-2 text-vscode-comment mb-8">
-           <Zap size={14} className="text-yellow-500" /> Activity Pulse (Last 7 Days)
+      {/* System Event Stream - Replaces Activity Pulse */}
+      <section className="p-6 border border-vscode-border rounded-xl bg-[#0d1117] shadow-xl relative overflow-hidden">
+        <div className="absolute top-0 right-0 w-64 h-64 bg-vscode-success/5 rounded-full blur-[80px] -z-10 pointer-events-none" />
+        <h2 className="text-sm font-bold uppercase tracking-widest flex items-center gap-2 text-vscode-comment mb-6">
+           <Activity size={16} className="text-vscode-success" /> System Event Stream
         </h2>
-        <div className="flex items-end justify-around h-32 gap-3 px-2">
-           {orderedDailyStats.map(({ day, count }, idx) => {
-              const height = (count / maxCount) * 100;
-              
-              return (
-                <div key={idx} className="flex-1 flex flex-col items-center gap-2 group h-full justify-end">
-                   <div className="w-full bg-vscode-highlight/5 border border-vscode-border/30 relative flex items-end justify-center overflow-hidden" style={{ height: `100%` }}>
-                      <div 
-                        className="w-full bg-vscode-highlight shadow-[0_0_15px_rgba(0,122,204,0.3)] transition-all duration-1000 group-hover:bg-vscode-text" 
-                        style={{ height: `${count > 0 ? Math.max(height, 8) : 0}%` }}
-                      />
-                      {count > 0 && (
-                        <span className="absolute top-1 text-[16px] font-bold text-vscode-text mix-blend-difference">
-                          {count}
-                        </span>
-                      )}
+        
+        <div className="space-y-3 relative z-10">
+          {events.slice(0, 6).map((event, idx) => {
+             const date = new Date(event.timestamp * 1000);
+             const timeStr = date.toLocaleTimeString('en-US', { hour12: false, hour: '2-digit', minute:'2-digit' });
+             const dayStr = date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+             
+             let message = "System update pushed";
+             try {
+                const commits = event.payload?.commits || event.payload?.payload?.commits || [];
+                if (commits.length > 0 && commits[0].message) {
+                   message = commits[0].message.split('\n')[0];
+                }
+             } catch(e) {}
+             
+             return (
+               <div key={idx} className="group flex flex-col md:flex-row md:items-center gap-2 md:gap-4 p-3 rounded-lg bg-vscode-sidebar/20 hover:bg-vscode-sidebar/60 transition-colors border border-vscode-border/30 hover:border-vscode-success/30">
+                 <div className="flex items-center gap-3 w-32 shrink-0">
+                    <span className="text-[11px] font-mono bg-vscode-bg px-2 py-1 rounded text-vscode-comment group-hover:text-vscode-success transition-colors">
+                      {dayStr} {timeStr}
+                    </span>
+                 </div>
+                 <div className="flex items-center gap-2 shrink-0 w-32">
+                    <span className="w-1.5 h-1.5 rounded-full bg-vscode-success shadow-[0_0_8px_rgba(40,167,69,0.8)]" />
+                    <span className="text-xs font-bold font-mono text-vscode-comment group-hover:text-vscode-text transition-colors truncate">
+                      {event.repo.split('/')[1] || event.repo}
+                    </span>
+                 </div>
+                 <div className="flex-1 text-sm font-mono text-vscode-text/70 group-hover:text-vscode-text transition-colors truncate">
+                    {message}
+                 </div>
+                 {event.commitCount > 1 && (
+                   <div className="shrink-0 text-[10px] font-bold px-2 py-1 rounded border border-vscode-highlight/30 bg-vscode-highlight/10 text-vscode-highlight">
+                     +{event.commitCount - 1} commits
                    </div>
-                   <span className="text-[15px] text-vscode-comment font-bold">{day.toUpperCase()}</span>
-                </div>
-              )
-           })}
+                 )}
+               </div>
+             )
+          })}
+          {events.length === 0 && (
+             <div className="text-vscode-comment font-mono text-sm italic py-8 text-center border border-dashed border-vscode-border/50 rounded-lg">
+                No recent activity detected in the data stream.
+             </div>
+          )}
         </div>
       </section>
     </div>
