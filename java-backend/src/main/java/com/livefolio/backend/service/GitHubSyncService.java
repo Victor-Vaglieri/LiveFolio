@@ -51,7 +51,7 @@ public class GitHubSyncService {
         HttpHeaders headers = new HttpHeaders();
         headers.set("User-Agent", "LiveFolio-App");
         if (token != null && !token.isEmpty()) {
-            headers.set("Authorization", "token " + token);
+            headers.set("Authorization", "Bearer " + token);
         }
 
         HttpEntity<String> entity = new HttpEntity<>(headers);
