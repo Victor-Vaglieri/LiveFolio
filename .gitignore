@@ -14,6 +14,7 @@
 /frontend/.next/
 /frontend/out/
 /frontend/build/
+/java-backend/target/
 
 # Docker
 /docker/data/
