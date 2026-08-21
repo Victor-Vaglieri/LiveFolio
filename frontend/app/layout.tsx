@@ -9,6 +9,9 @@ const GITHUB_USERNAME = process.env.GITHUB_USERNAME;
 export const metadata: Metadata = {
   title: `${GITHUB_USERNAME || 'Victor Vaglieri'} | LiveFolio`,
   description: "Real-time VS Code style activity portfolio",
+  icons: {
+    icon: '/image.ico',
+  },
 };
 
 export default function RootLayout({
