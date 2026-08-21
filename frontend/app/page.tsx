@@ -138,7 +138,7 @@ export default async function HomePage({ searchParams }: { searchParams: { ref?:
   const source = searchParams.ref || searchParams.source || null;
   let settings: Record<string, string> = {};
   try {
-    await trackVisit(source);
+    await trackVisit(source, '/');
     await initSettingsTable();
     settings = await getAllSettings();
   } catch (e) { console.error('DB Offline'); }

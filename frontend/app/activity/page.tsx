@@ -83,7 +83,7 @@ export default async function ActivityPage({
   searchParams: { ref?: string; source?: string };
 }) {
   const source = searchParams.ref || searchParams.source || null;
-  await trackVisit(source);
+  await trackVisit(source, '/activity');
 
   const allEvents = await getLatestEvents();
   

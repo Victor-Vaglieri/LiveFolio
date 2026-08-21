@@ -60,7 +60,7 @@ export default async function ProjectsPage({
   searchParams: { ref?: string; source?: string };
 }) {
   const source = searchParams.ref || searchParams.source || null;
-  await trackVisit(source);
+  await trackVisit(source, '/projects');
 
   const projectsCsv = await getSetting('featured_projects', '');
   const projectPaths = projectsCsv.split(',').filter(p => p.trim() !== '');
