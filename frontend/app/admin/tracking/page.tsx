@@ -1,6 +1,8 @@
 import { db } from '@/lib/db';
 import { Table, BarChart2, ShieldCheck, Settings, Target } from 'lucide-react';
 import StatusManager from '@/components/StatusManager';
+import StatsChart from '@/components/StatsChart';
+import AdvancedStats from '@/components/AdvancedStats';
 import { getAllSettings, initSettingsTable } from '@/lib/settings';
 import Link from 'next/link';
 
@@ -14,6 +16,52 @@ async function getVisits() {
 async function getStats() {
   const res = await db.query('SELECT source, COUNT(*) as count FROM visits GROUP BY source ORDER BY count DESC');
   return res.rows;
+}
+
+async function getAdvancedStats() {
+  const [topPaths, topLocations, totalRes, uniqueRes, uaRes] = await Promise.all([
+    db.query('SELECT path, COUNT(*) as count FROM visits GROUP BY path ORDER BY count DESC LIMIT 5'),
+    db.query('SELECT country, state, COUNT(*) as count FROM visits WHERE country != \'Unknown\' GROUP BY country, state ORDER BY count DESC LIMIT 5'),
+    db.query('SELECT COUNT(*) as count FROM visits'),
+    db.query('SELECT COUNT(DISTINCT ip) as count FROM visits'),
+    db.query('SELECT user_agent FROM visits')
+  ]);
+
+  const totalVisits = totalRes.rows[0]?.count || 0;
+  const uniqueVisitors = uniqueRes.rows[0]?.count || 0;
+
+  const browsers: Record<string, number> = { Chrome: 0, Firefox: 0, Safari: 0, Edge: 0, Other: 0 };
+  const os: Record<string, number> = { Windows: 0, macOS: 0, Linux: 0, iOS: 0, Android: 0, Other: 0 };
+  const devices: Record<string, number> = { Desktop: 0, Mobile: 0 };
+
+  uaRes.rows.forEach(r => {
+    const ua = r.user_agent || '';
+    if (ua.includes('Edg/')) browsers.Edge++;
+    else if (ua.includes('Chrome/')) browsers.Chrome++;
+    else if (ua.includes('Firefox/')) browsers.Firefox++;
+    else if (ua.includes('Safari/') && !ua.includes('Chrome/')) browsers.Safari++;
+    else browsers.Other++;
+
+    if (ua.includes('Windows')) os.Windows++;
+    else if (ua.includes('Mac OS X') && !ua.includes('iPhone') && !ua.includes('iPad')) os.macOS++;
+    else if (ua.includes('Linux') && !ua.includes('Android')) os.Linux++;
+    else if (ua.includes('iPhone') || ua.includes('iPad')) os.iOS++;
+    else if (ua.includes('Android')) os.Android++;
+    else os.Other++;
+
+    if (ua.includes('Mobi') || ua.includes('Android') || ua.includes('iPhone') || ua.includes('iPad')) devices.Mobile++;
+    else devices.Desktop++;
+  });
+
+  return {
+    topPaths: topPaths.rows,
+    topLocations: topLocations.rows,
+    totalVisits,
+    uniqueVisitors,
+    browsers,
+    os,
+    devices
+  };
 }
 
 export default async function AdminTracking({
@@ -37,9 +85,10 @@ export default async function AdminTracking({
 
   try {
     await initSettingsTable();
-    const [visits, stats, settings] = await Promise.all([
+    const [visits, stats, advancedStats, settings] = await Promise.all([
       getVisits(),
       getStats(),
+      getAdvancedStats(),
       getAllSettings(),
     ]);
 
@@ -74,14 +123,17 @@ export default async function AdminTracking({
           />
         </section>
 
+        {/* Advanced Stats */}
+        <section className="space-y-4 pt-4">
+          <AdvancedStats {...advancedStats} />
+        </section>
+
         {/* Summary Stats */}
-        <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {stats.map((stat) => (
-            <div key={stat.source} className="p-4 border border-vscode-border rounded-lg bg-vscode-sidebar/20">
-              <span className="text-xs text-vscode-comment uppercase font-semibold">{stat.source}</span>
-              <div className="text-2xl font-bold mt-1 text-vscode-highlight">{stat.count}</div>
-            </div>
-          ))}
+        <section className="space-y-4">
+          <h2 className="text-xl font-semibold flex items-center gap-2">
+            <BarChart2 className="w-5 h-5 text-vscode-highlight" /> Traffic Sources
+          </h2>
+          <StatsChart stats={stats} />
         </section>
 
         {/* Visits Table */}
@@ -95,6 +147,7 @@ export default async function AdminTracking({
                 <tr>
                   <th className="px-4 py-3">Source</th>
                   <th className="px-4 py-3">IP</th>
+                  <th className="px-4 py-3">Location</th>
                   <th className="px-4 py-3">Path</th>
                   <th className="px-4 py-3">User Agent</th>
                   <th className="px-4 py-3">Date</th>
@@ -105,9 +158,10 @@ export default async function AdminTracking({
                   <tr key={visit.id} className="hover:bg-vscode-sidebar/30 transition-colors">
                     <td className="px-4 py-3 font-medium text-vscode-string">{visit.source}</td>
                     <td className="px-4 py-3 font-mono text-xs">{visit.ip}</td>
-                    <td className="px-4 py-3">{visit.path}</td>
+                    <td className="px-4 py-3 truncate max-w-[150px]">{visit.country ? `${visit.state}, ${visit.country}` : 'Unknown'}</td>
+                    <td className="px-4 py-3 font-mono text-xs bg-vscode-sidebar/20 rounded px-2">{visit.path}</td>
                     <td className="px-4 py-3 truncate max-w-xs text-vscode-comment">{visit.user_agent}</td>
-                    <td className="px-4 py-3 text-vscode-comment">
+                    <td className="px-4 py-3 text-vscode-comment text-xs">
                       {new Date(visit.created_at).toLocaleString()}
                     </td>
                   </tr>
