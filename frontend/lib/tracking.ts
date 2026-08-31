@@ -37,7 +37,6 @@ export async function initTrackingTable() {
       );
     `);
     
-    // Add columns if they don't exist yet
     await db.query(`ALTER TABLE visits ADD COLUMN IF NOT EXISTS country VARCHAR(255) DEFAULT 'Unknown';`);
     await db.query(`ALTER TABLE visits ADD COLUMN IF NOT EXISTS state VARCHAR(255) DEFAULT 'Unknown';`);
   } catch (error) {
@@ -53,6 +52,10 @@ export async function trackVisit(source: string | null, path: string = '/') {
     const userAgent = headersList.get('user-agent') || 'unknown'; 
     const xForwardedFor = headersList.get('x-forwarded-for');
     const ip = xForwardedFor ? xForwardedFor.split(',')[0].trim() : '127.0.0.1';
+
+    if (ip === '127.0.0.1' || ip === '::1' || ip.startsWith('192.168.') || ip.startsWith('10.') || ip.startsWith('172.')) {
+      return;
+    }
 
     const location = await getLocation(ip);
 
