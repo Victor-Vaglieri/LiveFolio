@@ -84,23 +84,33 @@ export default async function ProjectsPage({
            <p className="text-vscode-comment italic">Nenhum projeto configurado no painel admin.</p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {projects.map((project) => (
             <a 
               key={project.full_name} 
               href={project.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="group relative border border-vscode-border rounded-xl bg-vscode-sidebar/20 hover:border-vscode-highlight/40 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-vscode-highlight/5 flex flex-col p-6 space-y-4 overflow-hidden"
+              className="group relative border border-vscode-border rounded-xl bg-vscode-sidebar/20 hover:border-vscode-highlight transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_0_25px_-5px_var(--accent)] hover:z-20 flex flex-col p-6 space-y-4 overflow-hidden"
             >
               {/* Background watermark */}
               <div className="absolute -bottom-6 -right-6 opacity-[0.02] group-hover:opacity-[0.04] transition-opacity duration-500 pointer-events-none transform group-hover:scale-110 group-hover:rotate-6">
                  <Code2 size={140} />
               </div>
               
-              <div className="flex justify-between items-start gap-3 relative z-10">
+              {/* Project Image Header */}
+              <div className="relative w-full h-32 mb-1 rounded-lg overflow-hidden border border-vscode-border/50 group-hover:border-vscode-highlight/50 transition-colors z-10 hidden sm:block">
+                {/* We use standard img since it's an external dynamic URL and next/image might require config domains */}
+                <img 
+                  src={project.image} 
+                  alt={project.name} 
+                  className="w-full h-full object-cover opacity-80 group-hover:opacity-100 group-hover:scale-105 transition-all duration-500"
+                />
+              </div>
+              
+              <div className="flex justify-between items-start gap-3 relative z-10 pt-2">
                 <div className="flex items-center gap-2.5 overflow-hidden">
-                  <div className="p-2 rounded-md bg-vscode-bg border border-vscode-border group-hover:border-vscode-highlight/30 transition-colors">
+                  <div className="p-2 rounded-md bg-vscode-bg border border-vscode-border group-hover:border-vscode-highlight transition-colors shadow-sm group-hover:shadow-[0_0_10px_var(--accent)]">
                      <FolderGit2 size={18} className="text-vscode-highlight flex-shrink-0" />
                   </div>
                   <h3 className="font-bold text-[17px] text-vscode-highlight truncate group-hover:text-vscode-text transition-colors">
@@ -108,12 +118,12 @@ export default async function ProjectsPage({
                   </h3>
                 </div>
                 <div className="flex items-center gap-1.5 text-xs text-vscode-comment font-mono bg-vscode-bg px-2.5 py-1 rounded border border-vscode-border flex-shrink-0 shadow-sm">
-                   <Star size={13} className="text-yellow-500/80 group-hover:text-yellow-500 transition-colors" />
+                   <Star size={13} className="text-yellow-500/80 group-hover:text-yellow-500 group-hover:drop-shadow-[0_0_5px_rgba(234,179,8,0.8)] transition-all" />
                    {project.stars}
                 </div>
               </div>
 
-              <p className="text-[15px] text-vscode-text/80 leading-relaxed flex-1 relative z-10 font-light">
+              <p className="text-[15px] text-vscode-text/80 leading-relaxed flex-1 relative z-10 font-light text-justify">
                 {project.description}
               </p>
 
