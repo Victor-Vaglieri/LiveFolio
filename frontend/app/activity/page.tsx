@@ -100,7 +100,7 @@ export default async function ActivityPage({
       <div className="section-container border-b border-vscode-border pb-6">
         <div className="flex items-center gap-2 text-vscode-comment">
           <Terminal size={16} />
-          <span>// activity.log - Real-time Telemetry (Supabase Source)</span>
+          <span>// activity.log - Real-time Telemetry</span>
         </div>
         <div className="pl-6 space-y-2">
           <p className="text-[13px] text-vscode-text/70">
@@ -139,26 +139,34 @@ export default async function ActivityPage({
                 </div>
               </div>
 
-              <div className="space-y-1 pl-4 border-l border-vscode-border/50">
-                {repoEvents.map((event: any, i: number) => (
-                  <div key={i} className="group flex gap-4 text-[12px] hover:bg-vscode-highlight/5 p-1 rounded transition-colors items-start">
-                    <span className="text-vscode-comment/40 min-w-[30px] text-right select-none">{i + 1}</span>
-                    <div className="flex flex-col gap-0.5 w-full">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-vscode-success font-bold">
-                          [{new Date(event.timestamp * 1000).toLocaleString('pt-BR')}]
+              <div className="relative pl-6 space-y-3 border-l-2 border-vscode-highlight/20 ml-2 mt-4">
+                {repoEvents.slice(0, 10).map((event: any, i: number) => (
+                  <div key={i} className="group relative text-[13px] hover:bg-vscode-sidebar/40 p-3 rounded-lg transition-all border border-transparent hover:border-vscode-border/50 items-start">
+                    {/* Glowing dot on the line */}
+                    <div className="absolute -left-[33px] top-4 w-4 h-4 rounded-full border-[3px] border-vscode-bg bg-vscode-comment group-hover:bg-vscode-success transition-all duration-300 group-hover:shadow-[0_0_12px_rgba(40,167,69,1)]" />
+                    
+                    <div className="flex flex-col gap-1.5 w-full">
+                      <div className="flex items-center gap-2 flex-wrap font-mono text-[11px]">
+                        <span className="text-vscode-success/80 font-bold">
+                          [{new Date(event.timestamp * 1000).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}]
                         </span>
-                        <span className="text-vscode-comment font-semibold">HISTORY</span>
-                        <span className="text-vscode-string">"{event.author}"</span>
-                        <span className="text-vscode-text">em</span>
-                        <span className="text-vscode-highlight font-mono">{event.branch.replace('refs/heads/', '')}</span>
+                        <span className="text-vscode-string font-medium">@{event.author}</span>
+                        <span className="text-vscode-text/50">pushed to</span>
+                        <span className="text-vscode-highlight bg-vscode-highlight/10 px-1.5 py-0.5 rounded border border-vscode-highlight/20">
+                          {event.branch.replace('refs/heads/', '')}
+                        </span>
                       </div>
-                      <div className="text-vscode-comment italic">
-                        └─&gt; {event.message}
+                      <div className="text-vscode-text/90 pl-3 border-l-2 border-vscode-border/50 ml-1 mt-1 font-light">
+                        {event.message}
                       </div>
                     </div>
                   </div>
                 ))}
+                {repoEvents.length > 10 && (
+                   <div className="text-xs text-vscode-comment italic pl-3 pb-2 pt-2 -ml-[2px] opacity-60">
+                     ...e mais {repoEvents.length - 10} eventos antigos ocultos.
+                   </div>
+                )}
               </div>
             </section>
           );
