@@ -1,5 +1,5 @@
 import { redis } from '@/lib/redis';
-import { BarChart3, TrendingUp, Sparkles, Zap, Target, Activity, Calendar, Award } from 'lucide-react';
+import { BarChart3, Activity } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
 
@@ -92,23 +92,11 @@ async function getUnifiedData() {
 }
 export default async function StatsPage() {
   const { repoStats, orderedDailyStats, total, events } = await getUnifiedData();
-  const maxCount = Math.max(...orderedDailyStats.map(d => d.count), 1);
-
-  const today = new Date();
-  const dayOfWeek = today.getDay();
-  const weekNumber = Math.ceil((today.getDate() + new Date(today.getFullYear(), today.getMonth(), 1).getDay()) / 7);
-  
-  const generateWeeklyReport = () => {
-    if (total === 0) return "Monitoramento inativo. Aguardando sinal de telemetria.";
-    
-    const mostActive = Object.entries(repoStats).sort((a,b) => b[1] - a[1])[0]?.[0] || 'N/A';
-    
-    return `Ciclo Semanal ${weekNumber}/${today.getFullYear()}: Produtividade concentrada em ${Object.keys(repoStats).length} frentes. Repositório ${mostActive} atingiu o pico de carga. Pipeline de eventos operando com 100% de integridade. Próxima atualização sistêmica: Próximo Sábado.`;
-  };
+  const maxDaily = Math.max(...orderedDailyStats.map(d => d.count), 1);
 
   return (
     <div className="max-w-6xl page-container font-mono">
-      <header className="section-container border-b border-vscode-border pb-6 flex justify-between items-end">
+      <header className="section-container border-b border-vscode-border pb-6 flex justify-between items-end mb-8">
         <div>
           <div className="flex items-center gap-2 text-vscode-comment">
             <Activity size={16} />
@@ -121,20 +109,9 @@ export default async function StatsPage() {
         </div>
       </header>
 
-      {/* IA Weekly Summary */}
-      <section className="bg-vscode-sidebar/20 border border-vscode-highlight/20 rounded-sm p-6 relative">
-        <div className="flex items-center gap-2 mb-4">
-          <Calendar className="text-vscode-highlight" size={16} />
-          <span className="text-xs font-bold uppercase tracking-widest text-vscode-comment">IA Engineer Summary (Weekly Report)</span>
-        </div>
-        <p className="text-xl text-vscode-text leading-tight font-medium">
-          &gt; {generateWeeklyReport()}
-        </p>
-      </section>
-
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        {/* Repo Activity - 2/3 width on large */}
-        <section className="lg:col-span-2 p-6 border border-vscode-border rounded-sm bg-vscode-sidebar/5 space-y-8">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
+        {/* Repo Activity (Workload Distribution) */}
+        <section className="p-6 border border-vscode-border rounded-xl bg-vscode-sidebar/5 space-y-8 w-full">
           <h2 className="text-sm font-bold uppercase tracking-widest flex items-center gap-2 text-vscode-comment">
             <BarChart3 size={14} /> Workload Distribution
           </h2>
@@ -156,46 +133,27 @@ export default async function StatsPage() {
           </div>
         </section>
 
-        {/* Impact Metrics - Replacing Vector */}
-        <section className="space-y-4">
-           <div className="p-6 border border-vscode-border bg-vscode-highlight/5 rounded-sm space-y-4">
-              <h2 className="text-xs font-bold uppercase tracking-widest flex items-center gap-2 text-vscode-comment">
-                <Target size={14} /> Global Impact
-              </h2>
-              <div className="grid grid-cols-2 gap-4">
-                 <div className="space-y-1">
-                    <span className="text-[16px] text-vscode-comment uppercase">Total Volume</span>
-                    <div className="text-3xl font-black text-vscode-text">{total}</div>
-                 </div>
-                 <div className="space-y-1">
-                    <span className="text-[16px] text-vscode-comment uppercase">Active Repos</span>
-                    <div className="text-3xl font-black text-vscode-text">{Object.keys(repoStats).length}</div>
-                 </div>
-                 <div className="space-y-1">
-                    <span className="text-[16px] text-vscode-comment uppercase">Efficiency</span>
-                    <div className="text-3xl font-black text-vscode-success">98.4%</div>
-                 </div>
-                 <div className="space-y-1">
-                    <span className="text-[16px] text-vscode-comment uppercase">Uptime</span>
-                    <div className="text-3xl font-black text-blue-400">24/7</div>
-                 </div>
+        {/* Daily Activity (Weekly Pattern) */}
+        <section className="p-6 border border-vscode-border rounded-xl bg-vscode-sidebar/5 space-y-8 w-full">
+          <h2 className="text-sm font-bold uppercase tracking-widest flex items-center gap-2 text-vscode-comment">
+            <Activity size={14} /> 7-Day Activity Pattern
+          </h2>
+          <div className="section-container">
+            {orderedDailyStats.map((stat) => (
+              <div key={stat.day} className="space-y-2 group">
+                <div className="flex justify-between text-[17px]">
+                  <span className="text-vscode-comment group-hover:text-vscode-text transition-colors">{stat.day}</span>
+                  <span className="font-bold text-vscode-success">{stat.count} <span className="text-vscode-comment font-normal text-sm">commits</span></span>
+                </div>
+                <div className="h-1.5 bg-vscode-bg border border-vscode-border rounded-none overflow-hidden">
+                  <div 
+                    className="bg-vscode-success h-full transition-all duration-1000" 
+                    style={{ width: `${(stat.count/maxDaily)*100}%` }}
+                  />
+                </div>
               </div>
-           </div>
-
-           <div className="metric-card">
-              <h2 className="text-xs font-bold uppercase tracking-widest flex items-center gap-2 text-vscode-comment mb-4">
-                <Award size={14} /> Weekly Milestone
-              </h2>
-              <div className="flex items-center gap-4">
-                 <div className="p-3 bg-vscode-highlight/20 rounded-full">
-                    <Zap className="text-vscode-highlight" />
-                 </div>
-                 <div>
-                    <div className="text-[18px] font-bold text-vscode-text">Consistency King</div>
-                    <div className="text-[16px] text-vscode-comment">Maintained 10+ daily commits</div>
-                 </div>
-              </div>
-           </div>
+            ))}
+          </div>
         </section>
       </div>
 
