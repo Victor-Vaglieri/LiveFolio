@@ -162,7 +162,7 @@ export default async function AdminTracking({
                     <td className="px-4 py-3 font-mono text-xs bg-vscode-sidebar/20 rounded px-2">{visit.path}</td>
                     <td className="px-4 py-3 truncate max-w-xs text-vscode-comment">{visit.user_agent}</td>
                     <td className="px-4 py-3 text-vscode-comment text-xs">
-                      {new Date(visit.created_at).toLocaleString()}
+                      {new Date(visit.created_at).toLocaleString('pt-BR')}
                     </td>
                   </tr>
                 ))}

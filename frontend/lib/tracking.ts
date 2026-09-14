@@ -33,12 +33,13 @@ export async function initTrackingTable() {
         path VARCHAR(255),
         country VARCHAR(255) DEFAULT 'Unknown',
         state VARCHAR(255) DEFAULT 'Unknown',
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        created_at TIMESTAMP DEFAULT (CURRENT_TIMESTAMP AT TIME ZONE 'America/Sao_Paulo')
       );
     `);
     
     await db.query(`ALTER TABLE visits ADD COLUMN IF NOT EXISTS country VARCHAR(255) DEFAULT 'Unknown';`);
     await db.query(`ALTER TABLE visits ADD COLUMN IF NOT EXISTS state VARCHAR(255) DEFAULT 'Unknown';`);
+    await db.query(`ALTER TABLE visits ALTER COLUMN created_at SET DEFAULT (CURRENT_TIMESTAMP AT TIME ZONE 'America/Sao_Paulo');`);
   } catch (error) {
     console.error('[TRACKING INIT ERROR]', error);
   }
