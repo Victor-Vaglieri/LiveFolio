@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { GraduationCap, Code, Server, Database, Wrench, BarChart3, PieChart, FileCheck, ExternalLink, Zap, Sparkles, Activity } from "lucide-react";
+import { GraduationCap, Code, Server, Database, Wrench, BarChart3, PieChart, FileCheck, ExternalLink, Zap, Sparkles, Activity, ShieldCheck } from "lucide-react";
 import { redis } from '@/lib/redis';
 import { db } from '@/lib/db';
 import { trackVisit } from '@/lib/tracking';
@@ -66,7 +66,8 @@ async function getSkillsFromREADME() {
     if (!res.ok) throw new Error();
     const text = await res.text();
     const extract = (category: string) => {
-      const regex = new RegExp(`<h3>\\s*${category}\\s*<\\/h3>\\s*<div[^>]*>([\\s\\S]*?)<\\/div>`, 'i');
+      const escaped = category.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/&/g, '(?:&|&amp;)');
+      const regex = new RegExp(`<h3>\\s*${escaped}\\s*<\\/h3>\\s*<div[^>]*>([\\s\\S]*?)<\\/div>`, 'i');
       const match = text.match(regex);
       if (!match) return [];
       const imgRegex = /alt="([^"]+)"/g;
@@ -76,12 +77,23 @@ async function getSkillsFromREADME() {
       return items;
     };
     return {
-      Frontend: extract('Frontend'),
-      Backend: extract('Backend'),
-      Databases: extract('Databases'),
-      Infrastructure: extract('Infrastructure & Tools'),
+      Backend: extract('Back-end & Languages'),
+      AI: extract('AI & Data Engineering'),
+      Databases: extract('Databases & Messaging'),
+      DevOps: extract('DevOps & Infrastructure'),
+      Frontend: extract('Front-end'),
+      Testing: extract('Testing & Automation'),
     };
-  } catch (e) { return { Frontend: [], Backend: [], Databases: [], Infrastructure: [] }; }
+  } catch (e) {
+    return {
+      Backend: [],
+      AI: [],
+      Databases: [],
+      DevOps: [],
+      Frontend: [],
+      Testing: [],
+    };
+  }
 }
 
 async function getUnifiedData(): Promise<RepoStats> {
@@ -154,10 +166,12 @@ export default async function HomePage({ searchParams }: { searchParams: { ref?:
   const role = settings.role || "Fullstack Developer & AI Engineering Student";
 
   const skills = [
-    { category: "Frontend", items: readmeSkills.Frontend, icon: <Code size={18} className="text-blue-400" />, color: "border-blue-500/40 bg-blue-500/5 text-blue-300 shadow-blue-500/10" },
-    { category: "Backend", items: readmeSkills.Backend, icon: <Server size={18} className="text-green-400" />, color: "border-green-500/40 bg-green-500/5 text-green-300 shadow-green-500/10" },
-    { category: "Databases", items: readmeSkills.Databases, icon: <Database size={18} className="text-red-400" />, color: "border-red-500/40 bg-red-500/5 text-red-300 shadow-red-500/10" },
-    { category: "Infrastructure & Tools", items: readmeSkills.Infrastructure, icon: <Wrench size={18} className="text-orange-400" />, color: "border-orange-500/40 bg-orange-500/5 text-orange-300 shadow-orange-500/10" },
+    { category: "Back-end & Languages", items: readmeSkills.Backend, icon: <Server size={18} className="text-green-400" />, color: "border-green-500/40 bg-green-500/5 text-green-300 shadow-green-500/10" },
+    { category: "AI & Data Engineering", items: readmeSkills.AI, icon: <Sparkles size={18} className="text-purple-400" />, color: "border-purple-500/40 bg-purple-500/5 text-purple-300 shadow-purple-500/10" },
+    { category: "Databases & Messaging", items: readmeSkills.Databases, icon: <Database size={18} className="text-red-400" />, color: "border-red-500/40 bg-red-500/5 text-red-300 shadow-red-500/10" },
+    { category: "DevOps & Infrastructure", items: readmeSkills.DevOps, icon: <Wrench size={18} className="text-orange-400" />, color: "border-orange-500/40 bg-orange-500/5 text-orange-300 shadow-orange-500/10" },
+    { category: "Front-end", items: readmeSkills.Frontend, icon: <Code size={18} className="text-blue-400" />, color: "border-blue-500/40 bg-blue-500/5 text-blue-300 shadow-blue-500/10" },
+    { category: "Testing & Automation", items: readmeSkills.Testing, icon: <ShieldCheck size={18} className="text-cyan-400" />, color: "border-cyan-500/40 bg-cyan-500/5 text-cyan-300 shadow-cyan-500/10" },
   ];
 
   return (
