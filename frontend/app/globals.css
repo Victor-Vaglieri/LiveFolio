@@ -6,14 +6,15 @@
   --primary: 44 45 46;
   --primary-hover: 52 53 54;
 
-  --background: 18 19 20;
+  --background: 17 18 20;
   --foreground: 187 190 191;
+  --foreground-strong: 238 242 246;
 
-  --surface: 24 26 28;
-  --surface-2: 32 35 38;
-  --surface-hover: 36 39 42;
+  --surface: 23 25 28;
+  --surface-2: 31 34 39;
+  --surface-hover: 37 41 47;
 
-  --border: 43 47 51;
+  --border: 45 50 56;
 
   --text-muted: 148 154 160;
 
@@ -41,7 +42,8 @@ body {
 }
 
 ::selection {
-  background-color: rgb(var(--accent) / 0.3);
+  background-color: rgb(var(--accent) / 0.32);
+  color: rgb(var(--foreground-strong));
 }
 
 ::-webkit-scrollbar {
@@ -74,7 +76,7 @@ body {
 @keyframes fade-up {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(8px);
   }
   to {
     opacity: 1;
@@ -106,7 +108,53 @@ body {
     opacity: 1;
   }
   50% {
-    opacity: 0.45;
+    opacity: 0.5;
+  }
+}
+
+@keyframes radar-ping {
+  0% {
+    transform: scale(1);
+    opacity: 0.72;
+  }
+  75%,
+  100% {
+    transform: scale(2.45);
+    opacity: 0;
+  }
+}
+
+@keyframes pipeline-flow {
+  0% {
+    transform: translateX(-110%);
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.95;
+  }
+  82% {
+    opacity: 0.95;
+  }
+  100% {
+    transform: translateX(340%);
+    opacity: 0;
+  }
+}
+
+@keyframes pipeline-flow-y {
+  0% {
+    transform: translateY(-110%);
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.95;
+  }
+  82% {
+    opacity: 0.95;
+  }
+  100% {
+    transform: translateY(310%);
+    opacity: 0;
   }
 }
 
@@ -122,6 +170,17 @@ body {
 }
 
 @layer components {
+  .workspace-canvas {
+    background-color: rgb(var(--background));
+    background-image:
+      radial-gradient(ellipse 85% 420px at 50% -60px, rgba(57, 148, 188, 0.11), transparent 72%),
+      radial-gradient(rgba(238, 242, 246, 0.05) 1px, transparent 1px);
+    background-size: 100% 520px, 24px 24px;
+    background-repeat: no-repeat, repeat;
+    background-position: top center, 0 0;
+    background-attachment: local, local;
+  }
+
   .page-container {
     @apply mx-auto py-8 space-y-12 font-sans text-vscode-text;
   }
@@ -133,20 +192,167 @@ body {
   .focus-ring {
     @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-vscode-highlight focus-visible:ring-offset-2 focus-visible:ring-offset-vscode-bg;
   }
+
+  .surface-card {
+    background-color: rgb(var(--surface) / 0.9);
+    border: 1px solid rgb(var(--border));
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.06),
+      0 1px 2px rgba(0, 0, 0, 0.34);
+  }
+
+  .surface-card-inset {
+    background-color: rgb(var(--background) / 0.86);
+    border: 1px solid rgb(var(--border) / 0.85);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035);
+  }
+
+  .spotlight-card {
+    position: relative;
+    overflow: hidden;
+    background-color: rgb(var(--surface) / 0.9);
+    border: 1px solid rgb(var(--border));
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.06),
+      0 1px 2px rgba(0, 0, 0, 0.34);
+    transition:
+      transform 200ms ease-out,
+      border-color 200ms ease-out,
+      background-color 200ms ease-out,
+      box-shadow 200ms ease-out;
+  }
+
+  .spotlight-card:hover {
+    border-color: rgb(var(--accent) / 0.45);
+    background-color: rgb(var(--surface-2) / 0.72);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.09),
+      0 8px 24px -12px rgba(0, 0, 0, 0.65);
+  }
+
+  .spotlight-card[data-lift="true"]:hover {
+    transform: translateY(-2px);
+  }
+
+  .spotlight-glow {
+    pointer-events: none;
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    transition: opacity 220ms ease-out;
+    background: radial-gradient(
+      340px circle at var(--mx, 50%) var(--my, 0%),
+      rgba(57, 148, 188, 0.13),
+      transparent 65%
+    );
+  }
+
+  .spotlight-hairline {
+    pointer-events: none;
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: 1px;
+    opacity: 0;
+    transition: opacity 220ms ease-out;
+    background: radial-gradient(
+      220px circle at var(--mx, 50%) 0%,
+      rgba(57, 148, 188, 0.7),
+      transparent 72%
+    );
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .spotlight-card:hover > .spotlight-glow,
+    .spotlight-card:hover > .spotlight-hairline {
+      opacity: 1;
+    }
+  }
+
+  .stack-card {
+    position: relative;
+    overflow: hidden;
+    background-color: rgb(var(--surface) / 0.9);
+    border: 1px solid rgb(var(--border));
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.055),
+      0 1px 2px rgba(0, 0, 0, 0.34);
+    transition: border-color 200ms ease-out, box-shadow 200ms ease-out;
+  }
+
+  .stack-card:hover {
+    border-color: rgb(var(--cat-rgb, 57 148 188) / 0.38);
+    box-shadow:
+      inset 0 1px 0 rgb(var(--cat-rgb, 57 148 188) / 0.18),
+      0 6px 20px -14px rgba(0, 0, 0, 0.65);
+  }
+
+  .skill-pill {
+    border: 1px solid rgb(var(--border));
+    background-color: rgb(var(--background) / 0.9);
+    color: rgb(var(--foreground));
+    transition:
+      border-color 160ms ease-out,
+      color 160ms ease-out,
+      background-color 160ms ease-out;
+  }
+
+  .skill-pill:hover {
+    border-color: rgb(var(--cat-rgb, 57 148 188) / 0.55);
+    background-color: rgb(var(--cat-rgb, 57 148 188) / 0.08);
+    color: rgb(var(--foreground-strong));
+  }
+
+  .project-header-grid {
+    background-image:
+      linear-gradient(to right, rgba(238, 242, 246, 0.035) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(238, 242, 246, 0.035) 1px, transparent 1px);
+    background-size: 16px 16px;
+  }
+
+  .motion-reveal {
+    transition:
+      opacity 380ms cubic-bezier(0.16, 1, 0.3, 1),
+      transform 380ms cubic-bezier(0.16, 1, 0.3, 1);
+    will-change: opacity, transform;
+  }
+
+  .motion-reveal[data-revealed="false"] {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+
+  .motion-reveal[data-revealed="true"] {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 @layer utilities {
   .animate-fade-up {
-    animation: fade-up 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation: fade-up 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
   }
 
   .animate-bar-grow {
     transform-origin: left center;
-    animation: bar-grow-x 450ms ease-out both;
+    animation: bar-grow-x 520ms cubic-bezier(0.16, 1, 0.3, 1) both;
   }
 
   .animate-status-pulse {
     animation: status-pulse 2.8s ease-in-out infinite;
+  }
+
+  .animate-radar-ping {
+    animation: radar-ping 2.4s cubic-bezier(0, 0, 0.2, 1) infinite;
+  }
+
+  .animate-pipeline-flow {
+    animation: pipeline-flow 3s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  }
+
+  .animate-pipeline-flow-y {
+    animation: pipeline-flow-y 3s cubic-bezier(0.4, 0, 0.2, 1) infinite;
   }
 
   .animate-banner-in {
@@ -191,5 +397,28 @@ body {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+
+  .motion-reveal,
+  .motion-reveal[data-revealed="false"],
+  .motion-reveal[data-revealed="true"] {
+    opacity: 1 !important;
+    transform: none !important;
+    will-change: auto !important;
+  }
+
+  .animate-radar-ping,
+  .animate-pipeline-flow,
+  .animate-pipeline-flow-y {
+    display: none !important;
+  }
+
+  .spotlight-glow,
+  .spotlight-hairline {
+    opacity: 0 !important;
+  }
+
+  .spotlight-card[data-lift="true"]:hover {
+    transform: none !important;
   }
 }

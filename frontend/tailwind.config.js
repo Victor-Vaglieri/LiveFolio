@@ -24,6 +24,7 @@ module.exports = {
           tabActive: "rgb(var(--background) / <alpha-value>)",
           border: "rgb(var(--border) / <alpha-value>)",
           text: "rgb(var(--foreground) / <alpha-value>)",
+          heading: "rgb(var(--foreground-strong) / <alpha-value>)",
           highlight: "rgb(var(--accent) / <alpha-value>)",
           accentHover: "rgb(var(--accent-hover) / <alpha-value>)",
           comment: "rgb(var(--text-muted) / <alpha-value>)",

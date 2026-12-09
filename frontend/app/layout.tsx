@@ -50,7 +50,7 @@ export default function RootLayout({
             <main
               id="main-content"
               tabIndex={-1}
-              className="flex-1 overflow-auto bg-vscode-bg px-4 py-4 sm:px-6 focus:outline-none"
+              className="flex-1 overflow-auto workspace-canvas px-4 py-4 sm:px-6 focus:outline-none"
             >
               {children}
             </main>
