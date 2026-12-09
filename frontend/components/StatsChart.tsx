@@ -1,40 +1,89 @@
-import React from 'react';
+import React from "react";
 
-export default function StatsChart({ stats }: { stats: { source: string; count: number | string }[] }) {
+export default function StatsChart({
+  stats,
+}: {
+  stats: { source: string; count: number | string }[];
+}) {
   const total = stats.reduce((acc, curr) => acc + Number(curr.count), 0);
-  
-  if (total === 0) return null;
 
-  // Modern vibrant colors
-  const colors = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#14b8a6'];
-  
+  if (total === 0) {
+    return (
+      <div className="p-8 text-center border border-dashed border-vscode-border rounded-lg bg-vscode-sidebar/40 text-sm text-vscode-comment">
+        Nenhuma visita registrada até o momento.
+      </div>
+    );
+  }
+
+  const colors = [
+    "#3994BC",
+    "#73c991",
+    "#ffa657",
+    "#d2a8ff",
+    "#79c0ff",
+    "#ff7b72",
+    "#56d4dd",
+  ];
+
   let currentPercentage = 0;
-  const conicGradientStr = stats.map((stat, i) => {
-    const percentage = (Number(stat.count) / total) * 100;
+  const segments = stats.map((stat, i) => {
+    const numericCount = Number(stat.count);
+    const percentage = (numericCount / total) * 100;
     const start = currentPercentage;
     const end = currentPercentage + percentage;
     currentPercentage = end;
-    return `${colors[i % colors.length]} ${start}% ${end}%`;
-  }).join(', ');
+    const color = colors[i % colors.length];
+    return {
+      source: stat.source,
+      count: numericCount,
+      percentage: Math.round(percentage),
+      color,
+      gradientPart: `${color} ${start}% ${end}%`,
+    };
+  });
+
+  const conicGradientStr = segments.map((s) => s.gradientPart).join(", ");
+  const ariaSummary = `Distribuição de ${total} visitas por origem: ${segments
+    .map((s) => `${s.source} ${s.count} (${s.percentage}%)`)
+    .join(", ")}.`;
 
   return (
-    <div className="flex flex-col md:flex-row items-center gap-10 bg-vscode-sidebar/10 border border-vscode-border p-8 rounded-xl shadow-lg">
-      <div className="relative w-56 h-56 rounded-full shadow-[0_0_15px_rgba(0,0,0,0.5)] flex items-center justify-center shrink-0"
-           style={{ background: `conic-gradient(${conicGradientStr})` }}>
-        {/* Inner hole for doughnut effect */}
-        <div className="absolute inset-0 m-auto w-36 h-36 bg-[#1e1e1e] rounded-full flex flex-col items-center justify-center shadow-[inset_0_4px_10px_rgba(0,0,0,0.6)]">
-          <span className="text-4xl font-black text-vscode-highlight drop-shadow-md">{total}</span>
-          <span className="text-[10px] text-vscode-comment uppercase tracking-widest font-bold mt-1">Total Visits</span>
+    <div className="flex flex-col md:flex-row items-center gap-8 bg-vscode-sidebar/80 border border-vscode-border p-6 rounded-lg">
+      <div
+        role="img"
+        aria-label={ariaSummary}
+        className="relative w-52 h-52 rounded-full flex items-center justify-center shrink-0"
+        style={{ background: `conic-gradient(${conicGradientStr})` }}
+      >
+        <div className="absolute inset-0 m-auto w-32 h-32 bg-vscode-bg rounded-full flex flex-col items-center justify-center border border-vscode-border">
+          <span className="text-3xl font-bold font-mono tabular-nums text-vscode-highlight">
+            {total}
+          </span>
+          <span className="text-xs text-vscode-comment uppercase tracking-wider font-medium mt-1">
+            Total de Visitas
+          </span>
         </div>
       </div>
-      
-      <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-4 w-full">
-        {stats.map((stat, i) => (
-          <div key={stat.source} className="flex items-center gap-4 p-4 bg-vscode-sidebar/20 rounded-xl border border-vscode-border hover:bg-vscode-sidebar/40 hover:scale-[1.02] transition-all cursor-default shadow-sm">
-            <div className="w-5 h-5 rounded-full shadow-md shrink-0 border border-black/20" style={{ backgroundColor: colors[i % colors.length] }} />
-            <div className="flex-1 flex justify-between items-center">
-              <span className="text-sm font-bold text-vscode-text uppercase tracking-wider">{stat.source}</span>
-              <span className="text-xl font-black text-vscode-highlight">{stat.count}</span>
+
+      <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-3 w-full">
+        {segments.map((seg) => (
+          <div
+            key={seg.source}
+            className="flex items-center gap-3 p-3.5 bg-vscode-bg rounded-md border border-vscode-border"
+          >
+            <span
+              className="w-3.5 h-3.5 rounded-full shrink-0"
+              style={{ backgroundColor: seg.color }}
+              aria-hidden="true"
+            />
+            <div className="flex-1 flex justify-between items-baseline gap-2 min-w-0">
+              <span className="text-sm font-medium text-vscode-text truncate">
+                {seg.source}
+              </span>
+              <span className="text-sm font-mono tabular-nums shrink-0">
+                <strong className="font-semibold text-vscode-highlight">{seg.count}</strong>
+                <span className="text-xs text-vscode-comment ml-1.5">({seg.percentage}%)</span>
+              </span>
             </div>
           </div>
         ))}
