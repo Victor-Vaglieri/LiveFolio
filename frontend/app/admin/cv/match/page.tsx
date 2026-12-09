@@ -145,7 +145,7 @@ function CVMatchContent() {
       </section>
 
       {hasSearched && (
-        <section className="space-y-6 animate-in fade-in slide-in-from-top-4 duration-500">
+        <section className="space-y-6 animate-fade-up">
           <h2 className="text-xl font-bold flex items-center gap-2">
             <Trophy className="text-vscode-highlight" /> Resultados (Top 5)
           </h2>

@@ -148,7 +148,7 @@ function CVManageContent() {
               {/* Seção de Tags */}
               <div className="px-4 pb-4 border-t border-vscode-border/30 pt-3">
                 {editingId === cv.id ? (
-                  <div className="space-y-4 animate-in fade-in duration-300">
+                  <div className="space-y-4 animate-fade-up">
                     <div className="flex flex-wrap gap-2">
                       {allSkills.map(skill => {
                         const isSelected = selectedSkills.includes(skill.id);

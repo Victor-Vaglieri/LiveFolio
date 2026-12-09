@@ -91,7 +91,7 @@ export default async function ProjectsPage({
               href={project.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="group relative border border-vscode-border rounded-xl bg-vscode-sidebar/20 hover:border-vscode-highlight transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_0_25px_-5px_var(--accent)] hover:z-20 flex flex-col p-6 space-y-4 overflow-hidden"
+              className="group relative border border-vscode-border rounded-xl bg-vscode-sidebar/20 hover:border-vscode-highlight transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_0_25px_-5px_rgb(var(--accent))] hover:z-20 flex flex-col p-6 space-y-4 overflow-hidden"
             >
               {/* Background watermark */}
               <div className="absolute -bottom-6 -right-6 opacity-[0.02] group-hover:opacity-[0.04] transition-opacity duration-500 pointer-events-none transform group-hover:scale-110 group-hover:rotate-6">
@@ -110,7 +110,7 @@ export default async function ProjectsPage({
               
               <div className="flex justify-between items-start gap-3 relative z-10 pt-2">
                 <div className="flex items-center gap-2.5 overflow-hidden">
-                  <div className="p-2 rounded-md bg-vscode-bg border border-vscode-border group-hover:border-vscode-highlight transition-colors shadow-sm group-hover:shadow-[0_0_10px_var(--accent)]">
+                  <div className="p-2 rounded-md bg-vscode-bg border border-vscode-border group-hover:border-vscode-highlight transition-colors shadow-sm group-hover:shadow-[0_0_10px_rgb(var(--accent))]">
                      <FolderGit2 size={18} className="text-vscode-highlight flex-shrink-0" />
                   </div>
                   <h3 className="font-bold text-[17px] text-vscode-highlight truncate group-hover:text-vscode-text transition-colors">

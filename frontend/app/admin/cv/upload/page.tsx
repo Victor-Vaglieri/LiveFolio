@@ -137,7 +137,7 @@ function CVUploadContent() {
           </button>
         </form>
       ) : (
-        <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
+        <div className="space-y-6 animate-fade-up">
           <div className="bg-green-500/10 border border-green-500/50 p-6 rounded-lg flex items-center gap-4">
             <div className="bg-green-500 rounded-full p-2 text-black">
               <Check size={24} />

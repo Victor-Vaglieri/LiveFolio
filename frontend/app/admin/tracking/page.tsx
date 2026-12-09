@@ -77,7 +77,7 @@ export default async function AdminTracking({
         <div className="text-center space-y-4">
           <ShieldCheck className="w-12 h-12 mx-auto text-red-500" />
           <h1 className="text-2xl font-bold text-red-500">Access Denied</h1>
-          <p className="text-muted-foreground">Invalid secret provided.</p>
+          <p className="text-vscode-comment">Invalid secret provided.</p>
         </div>
       </div>
     );
