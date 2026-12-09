@@ -1,8 +1,8 @@
-import { getSetting } from '@/lib/settings';
-import { trackVisit } from '@/lib/tracking';
-import { FolderGit2, Star, Code2, ExternalLink } from 'lucide-react';
+import { getSetting } from "@/lib/settings";
+import { trackVisit } from "@/lib/tracking";
+import { FolderGit2, Star, ArrowUpRight } from "lucide-react";
 
-export const dynamic = 'force-dynamic';
+export const dynamic = "force-dynamic";
 
 interface ProjectData {
   name: string;
@@ -10,49 +10,69 @@ interface ProjectData {
   description: string;
   stars: number;
   language: string;
+  topics: string[];
   url: string;
-  image: string;
 }
 
 async function getProjectData(repoPath: string): Promise<ProjectData | null> {
   try {
+    const token = process.env.GITHUB_TOKEN;
+    const headers: HeadersInit = {
+      "User-Agent": "LiveFolio-App",
+    };
+    if (token) {
+      headers["Authorization"] = `token ${token}`;
+    }
+
     const res = await fetch(`https://api.github.com/repos/${repoPath.trim()}`, {
-      next: { revalidate: 3600 }
+      next: { revalidate: 3600 },
+      headers,
     });
     if (!res.ok) return null;
     const data = await res.json();
-    
+
     return {
       name: data.name,
       full_name: data.full_name,
       description: data.description || "No description provided.",
-      stars: data.stargazers_count,
+      stars: Number(data.stargazers_count || 0),
       language: data.language || "Mixed",
+      topics: Array.isArray(data.topics) ? data.topics.slice(0, 3) : [],
       url: data.html_url,
-      image: `https://opengraph.githubassets.com/1/${repoPath.trim()}`
     };
-  } catch (e) {
+  } catch {
     return null;
   }
 }
 
 function getLanguageColor(lang: string) {
   const colors: Record<string, string> = {
-    TypeScript: '#3178c6',
-    JavaScript: '#f1e05a',
-    Python: '#3572A5',
-    Java: '#b07219',
-    HTML: '#e34c26',
-    CSS: '#563d7c',
-    PHP: '#4F5D95',
-    Ruby: '#701516',
-    Go: '#00ADD8',
-    Rust: '#dea584',
-    Vue: '#41b883',
-    Mixed: '#8b949e',
+    TypeScript: "#3178c6",
+    JavaScript: "#f1e05a",
+    Python: "#3572A5",
+    Java: "#b07219",
+    HTML: "#e34c26",
+    CSS: "#563d7c",
+    PHP: "#4F5D95",
+    Ruby: "#701516",
+    Go: "#00ADD8",
+    Rust: "#dea584",
+    Vue: "#41b883",
+    Mixed: "#8b949e",
   };
-  return colors[lang] || '#8b949e';
+  return colors[lang] || "#8b949e";
 }
+
+const STAGGER_CLASSES = [
+  "stagger-1",
+  "stagger-2",
+  "stagger-3",
+  "stagger-4",
+  "stagger-5",
+  "stagger-6",
+  "stagger-7",
+  "stagger-8",
+];
 
 export default async function ProjectsPage({
   searchParams,
@@ -60,96 +80,118 @@ export default async function ProjectsPage({
   searchParams: { ref?: string; source?: string };
 }) {
   const source = searchParams.ref || searchParams.source || null;
-  await trackVisit(source, '/projects');
+  await trackVisit(source, "/projects");
 
-  const projectsCsv = await getSetting('featured_projects', '');
-  const projectPaths = projectsCsv.split(',').filter(p => p.trim() !== '');
-  
-  const projects = (await Promise.all(
-    projectPaths.map(path => getProjectData(path))
-  )).filter((p): p is ProjectData => p !== null);
+  const projectsCsv = await getSetting("featured_projects", "");
+  const projectPaths = projectsCsv
+    .split(",")
+    .map((p) => p.trim())
+    .filter((p) => p !== "");
+
+  const projects = (await Promise.all(projectPaths.map((path) => getProjectData(path)))).filter(
+    (p): p is ProjectData => p !== null
+  );
 
   return (
-    <div className="max-w-6xl page-container font-sans">
-      <header className="section-container border-b border-vscode-border pb-6">
-        <div className="flex items-center gap-2 text-vscode-comment font-mono">
-          <FolderGit2 size={16} />
-          <span>// projects.md - All projects and open source contributions</span>
+    <div className="max-w-6xl page-container animate-fade-up">
+      <header className="space-y-2 border-b border-vscode-border pb-6">
+        <div className="flex items-center gap-2 text-vscode-comment font-mono text-xs">
+          <FolderGit2 size={14} aria-hidden="true" />
+          <span>{"// projects.md — Featured Repositories & Systems"}</span>
         </div>
-        <h1 className="text-3xl font-bold text-vscode-highlight">Projects</h1>
+        <h1 className="text-3xl font-bold tracking-tight text-vscode-text">Projects</h1>
+        <p className="text-sm text-vscode-comment">
+          Selected back-end services, data pipelines, and applied AI systems hosted on GitHub.
+        </p>
       </header>
 
       {projects.length === 0 ? (
-        <div className="text-center py-20 border border-dashed border-vscode-border rounded-lg">
-           <p className="text-vscode-comment italic">Nenhum projeto configurado no painel admin.</p>
+        <div className="text-center py-16 px-6 border border-dashed border-vscode-border rounded-lg bg-vscode-sidebar/40">
+          <p className="text-vscode-comment text-sm">
+            No featured projects configured yet.
+          </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {projects.map((project) => (
-            <a 
-              key={project.full_name} 
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          {projects.map((project, idx) => (
+            <a
+              key={project.full_name}
               href={project.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="group relative border border-vscode-border rounded-xl bg-vscode-sidebar/20 hover:border-vscode-highlight transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_0_25px_-5px_rgb(var(--accent))] hover:z-20 flex flex-col p-6 space-y-4 overflow-hidden"
+              className={`group border border-vscode-border rounded-lg bg-vscode-sidebar/80 hover:bg-vscode-surface2/70 hover:border-vscode-highlight/60 transition-colors duration-150 flex flex-col p-5 gap-4 focus-ring animate-fade-up ${
+                idx < STAGGER_CLASSES.length ? STAGGER_CLASSES[idx] : ""
+              }`}
             >
-              {/* Background watermark */}
-              <div className="absolute -bottom-6 -right-6 opacity-[0.02] group-hover:opacity-[0.04] transition-opacity duration-500 pointer-events-none transform group-hover:scale-110 group-hover:rotate-6">
-                 <Code2 size={140} />
-              </div>
-              
-              {/* Project Image Header */}
-              <div className="relative w-full h-32 mb-1 rounded-lg overflow-hidden border border-vscode-border/50 group-hover:border-vscode-highlight/50 transition-colors z-10 hidden sm:block">
-                {/* We use standard img since it's an external dynamic URL and next/image might require config domains */}
-                <img 
-                  src={project.image} 
-                  alt={project.name} 
-                  className="w-full h-full object-cover opacity-80 group-hover:opacity-100 group-hover:scale-105 transition-all duration-500"
-                />
-              </div>
-              
-              <div className="flex justify-between items-start gap-3 relative z-10 pt-2">
-                <div className="flex items-center gap-2.5 overflow-hidden">
-                  <div className="p-2 rounded-md bg-vscode-bg border border-vscode-border group-hover:border-vscode-highlight transition-colors shadow-sm group-hover:shadow-[0_0_10px_rgb(var(--accent))]">
-                     <FolderGit2 size={18} className="text-vscode-highlight flex-shrink-0" />
+              {/* Dark-native technical header */}
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-start gap-3 min-w-0">
+                  <div className="p-2 rounded-md bg-vscode-bg border border-vscode-border group-hover:border-vscode-highlight/50 transition-colors shrink-0">
+                    <FolderGit2 size={18} className="text-vscode-highlight" aria-hidden="true" />
                   </div>
-                  <h3 className="font-bold text-[17px] text-vscode-highlight truncate group-hover:text-vscode-text transition-colors">
-                    {project.name}
-                  </h3>
+                  <div className="min-w-0">
+                    <h2 className="font-semibold text-base text-vscode-text group-hover:text-vscode-highlight transition-colors truncate">
+                      {project.name}
+                    </h2>
+                    <p className="text-xs font-mono text-vscode-comment truncate mt-0.5">
+                      {project.full_name}
+                    </p>
+                  </div>
                 </div>
-                <div className="flex items-center gap-1.5 text-xs text-vscode-comment font-mono bg-vscode-bg px-2.5 py-1 rounded border border-vscode-border flex-shrink-0 shadow-sm">
-                   <Star size={13} className="text-yellow-500/80 group-hover:text-yellow-500 group-hover:drop-shadow-[0_0_5px_rgba(234,179,8,0.8)] transition-all" />
-                   {project.stars}
+
+                <div className="flex items-center gap-1.5 text-xs text-vscode-comment font-mono tabular-nums bg-vscode-bg px-2 py-1 rounded-md border border-vscode-border shrink-0">
+                  <Star size={12} className="text-vscode-icon-stats" aria-hidden="true" />
+                  <span>{project.stars}</span>
                 </div>
               </div>
 
-              <p className="text-[15px] text-vscode-text/80 leading-relaxed flex-1 relative z-10 font-light text-justify">
+              <p className="text-sm text-vscode-text/90 leading-relaxed flex-1 font-normal text-left">
                 {project.description}
               </p>
 
-              <div className="pt-5 flex items-center justify-between border-t border-vscode-border/40 relative z-10">
-                <div className="flex items-center gap-2.5">
-                  <span 
-                    className="w-2.5 h-2.5 rounded-full shadow-sm" 
+              {project.topics.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {project.topics.map((topic) => (
+                    <span
+                      key={topic}
+                      className="text-xs font-mono px-2 py-0.5 rounded-md bg-vscode-bg border border-vscode-border text-vscode-comment"
+                    >
+                      {topic}
+                    </span>
+                  ))}
+                </div>
+              )}
+
+              <div className="pt-3.5 flex items-center justify-between border-t border-vscode-border">
+                <div className="flex items-center gap-2">
+                  <span
+                    className="w-2.5 h-2.5 rounded-full shrink-0"
                     style={{ backgroundColor: getLanguageColor(project.language) }}
+                    aria-hidden="true"
                   />
-                  <span className="text-[12px] font-semibold text-vscode-comment uppercase tracking-widest">
+                  <span className="text-xs font-medium text-vscode-comment">
                     {project.language}
                   </span>
                 </div>
-                <div className="flex items-center text-vscode-comment group-hover:text-vscode-highlight transition-colors">
-                  <ExternalLink size={16} className="opacity-40 group-hover:opacity-100 transition-opacity" />
-                </div>
+                <span className="inline-flex items-center gap-1 text-xs font-medium text-vscode-comment group-hover:text-vscode-highlight transition-colors">
+                  <span>View repo</span>
+                  <ArrowUpRight
+                    size={15}
+                    className="transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-focus-visible:translate-x-0.5 group-focus-visible:-translate-y-0.5"
+                    aria-hidden="true"
+                  />
+                </span>
               </div>
+              <span className="sr-only">(opens in a new tab)</span>
             </a>
           ))}
         </div>
       )}
 
-      <footer className="pt-10 border-t border-vscode-border/30 text-center">
-         <p className="text-[10px] text-vscode-comment uppercase tracking-[0.2em]">
-            &gt; TOTAL_PROJECTS_LISTED: {projects.length} | SYSTEM_READY
-         </p>
+      <footer className="pt-6 border-t border-vscode-border text-center">
+        <p className="text-xs font-mono tabular-nums text-vscode-comment">
+          {projects.length} {projects.length === 1 ? "repository" : "repositories"} listed
+        </p>
       </footer>
     </div>
   );

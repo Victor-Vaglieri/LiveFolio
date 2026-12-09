@@ -1,90 +1,118 @@
-import Image from "next/image";
-import { GraduationCap, Code, Server, Database, Wrench, BarChart3, PieChart, FileCheck, ExternalLink, Zap, Sparkles, Activity, ShieldCheck } from "lucide-react";
-import { redis } from '@/lib/redis';
-import { db } from '@/lib/db';
-import { trackVisit } from '@/lib/tracking';
-import { getAllSettings, initSettingsTable } from '@/lib/settings';
+import {
+  Code,
+  Server,
+  Database,
+  Wrench,
+  BarChart3,
+  FileCheck,
+  ArrowUpRight,
+  Sparkles,
+  Activity,
+  ShieldCheck,
+  Github,
+  Linkedin,
+  Code2,
+  Workflow,
+} from "lucide-react";
+import { db } from "@/lib/db";
+import { trackVisit } from "@/lib/tracking";
+import { getAllSettings, initSettingsTable } from "@/lib/settings";
 
-export const dynamic = 'force-dynamic';
+export const dynamic = "force-dynamic";
 
-const GITHUB_USERNAME = process.env.GITHUB_USERNAME;
-const GITHUB_URL = process.env.GITHUB_URL || "#";
+const GITHUB_USERNAME = process.env.GITHUB_USERNAME || "Victor-Vaglieri";
+const GITHUB_URL = process.env.GITHUB_URL || "https://github.com/Victor-Vaglieri";
 const LINKEDIN_URL = process.env.LINKEDIN_URL || "#";
 const LEETCODE_URL = process.env.LEETCODE_URL || "#";
 
 interface Certificate {
   name: string;
-  school: string;
+  school: string | null;
   link: string;
 }
 
-interface RepoStats {
-  repoStats: Record<string, number>;
-  total: number;
+interface TelemetryData {
+  repoStats: [string, number][];
+  recentCommits: number;
+  totalEvents: number;
+  trackedRepos: number;
+  lastEventAt: string | null;
 }
 
 async function getGitHubProfile() {
   try {
     const res = await fetch(`https://api.github.com/users/${GITHUB_USERNAME}`, {
-      next: { revalidate: 3600 }
+      next: { revalidate: 3600 },
     });
     if (!res.ok) throw new Error();
     return res.json();
-  } catch (e) {
+  } catch {
     return {
-      name: "Victor Vaglieri",
-      bio: "Fullstack Developer & AI Engineering Student.",
+      name: "Victor Vaglieri de Oliveira",
+      bio: "Software Engineer focused on Back-end Development, Data Engineering, and Applied AI.",
       avatar_url: `https://github.com/${GITHUB_USERNAME}.png`,
-      login: GITHUB_USERNAME || ""
+      login: GITHUB_USERNAME,
     };
   }
 }
 
 async function getCertificates(): Promise<Certificate[]> {
   try {
-    const res = await fetch(`https://api.github.com/repos/${GITHUB_USERNAME}/${GITHUB_USERNAME}/contents/certificados?ref=main`, {
-      next: { revalidate: 3600 }
-    });
+    const res = await fetch(
+      `https://api.github.com/repos/${GITHUB_USERNAME}/${GITHUB_USERNAME}/contents/certificados?ref=main`,
+      {
+        next: { revalidate: 3600 },
+      }
+    );
     if (!res.ok) return [];
     const files = await res.json();
     if (!Array.isArray(files)) return [];
     return files
-      .filter((file: any) => file.name.endsWith('.pdf'))
-      .map((file: any) => {
-        const nameWithoutExt = file.name.replace('.pdf', '');
-        const [course, school] = nameWithoutExt.split(' - ');
-        return { name: course || nameWithoutExt, school: school || 'Institution', link: file.html_url };
+      .filter((file: { name?: string }) => typeof file.name === "string" && file.name.endsWith(".pdf"))
+      .map((file: { name: string; html_url: string }) => {
+        const nameWithoutExt = file.name.replace(/\.pdf$/i, "");
+        const parts = nameWithoutExt.split(" - ");
+        const course = parts[0]?.trim() || nameWithoutExt;
+        const school = parts.length > 1 ? parts.slice(1).join(" - ").trim() || null : null;
+        return { name: course, school, link: file.html_url };
       });
-  } catch (e) { return []; }
+  } catch {
+    return [];
+  }
 }
 
 async function getSkillsFromREADME() {
   try {
-    const res = await fetch(`https://raw.githubusercontent.com/${GITHUB_USERNAME}/${GITHUB_USERNAME}/main/README.md`, {
-      next: { revalidate: 60 }
-    });
+    const res = await fetch(
+      `https://raw.githubusercontent.com/${GITHUB_USERNAME}/${GITHUB_USERNAME}/main/README.md`,
+      {
+        next: { revalidate: 60 },
+      }
+    );
     if (!res.ok) throw new Error();
     const text = await res.text();
     const extract = (category: string) => {
-      const escaped = category.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/&/g, '(?:&|&amp;)');
-      const regex = new RegExp(`<h3>\\s*${escaped}\\s*<\\/h3>\\s*<div[^>]*>([\\s\\S]*?)<\\/div>`, 'i');
+      const escaped = category
+        .replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+        .replace(/&/g, "(?:&|&amp;)");
+      const regex = new RegExp(`<h3>\\s*${escaped}\\s*<\\/h3>\\s*<div[^>]*>([\\s\\S]*?)<\\/div>`, "i");
       const match = text.match(regex);
       if (!match) return [];
       const imgRegex = /alt="([^"]+)"/g;
-      const items = [];
-      let m;
+      const items: string[] = [];
+      let m: RegExpExecArray | null;
       while ((m = imgRegex.exec(match[1])) !== null) items.push(m[1]);
       return items;
     };
     return {
-      Backend: extract('Back-end & Languages'),
-      AI: extract('AI & Data Engineering'),
-      Databases: extract('Databases & Messaging'),
-      DevOps: extract('DevOps & Infrastructure'),
-      Frontend: extract('Front-end'),
-      Testing: extract('Testing & Automation'),
+      Backend: extract("Back-end & Languages"),
+      AI: extract("AI & Data Engineering"),
+      Databases: extract("Databases & Messaging"),
+      DevOps: extract("DevOps & Infrastructure"),
+      Frontend: extract("Front-end"),
+      Testing: extract("Testing & Automation"),
     };
-  } catch (e) {
+  } catch {
     return {
       Backend: [],
       AI: [],
@@ -96,16 +124,35 @@ async function getSkillsFromREADME() {
   }
 }
 
-async function getUnifiedData(): Promise<RepoStats> {
+async function getTelemetryData(): Promise<TelemetryData> {
   try {
-    const res = await db.query(`
-      SELECT repo, author, payload, created_at as timestamp 
-      FROM github_events 
-      ORDER BY created_at DESC 
-      LIMIT 100
-    `);
+    const [summaryRes, recentRes] = await Promise.all([
+      db.query(`
+        SELECT
+          COUNT(*)::int AS total_events,
+          COUNT(DISTINCT repo)::int AS tracked_repos,
+          MAX(created_at) AS last_event_at
+        FROM github_events
+      `),
+      db.query(`
+        SELECT repo, payload, created_at
+        FROM github_events
+        ORDER BY created_at DESC
+        LIMIT 100
+      `),
+    ]);
 
-    const events = res.rows.map(row => {
+    const summary = summaryRes.rows[0];
+    const totalEvents = Number(summary?.total_events || 0);
+    const trackedRepos = Number(summary?.tracked_repos || 0);
+
+    const repoMap: Record<string, number> = {};
+    let recentCommits = 0;
+    let latestTimestampMs = summary?.last_event_at
+      ? new Date(summary.last_event_at).getTime()
+      : 0;
+
+    recentRes.rows.forEach((row) => {
       let commitCount = 1;
       try {
         const payload = row.payload || {};
@@ -113,160 +160,421 @@ async function getUnifiedData(): Promise<RepoStats> {
         if (Array.isArray(commits) && commits.length > 0) {
           commitCount = commits.length;
         }
-      } catch (e) {}
+        const rawDate =
+          payload.created_at ||
+          (payload.head_commit && payload.head_commit.timestamp) ||
+          payload.pushed_at ||
+          row.created_at;
+        const ts = new Date(rawDate).getTime();
+        if (!Number.isNaN(ts) && ts > latestTimestampMs) {
+          latestTimestampMs = ts;
+        }
+      } catch {
+        // Ignore malformed payload timestamp
+      }
 
-      return {
-        repo: row.repo,
-        author: row.author,
-        commitCount: commitCount,
-        timestamp: new Date(row.timestamp).getTime() / 1000
-      };
-    });
-
-    if (events.length === 0) {
-      return {
-        repoStats: { "Victor-Vaglieri/LiveFolio": 1, "Victor-Vaglieri/AI-DE-S": 1 },
-        total: 2
-      };
-    }
-
-    const repoStats: Record<string, number> = {};
-    let totalCommits = 0;
-    events.forEach(event => { 
-      if (event.repo) {
-        repoStats[event.repo] = (repoStats[event.repo] || 0) + event.commitCount;
-        totalCommits += event.commitCount;
+      if (row.repo) {
+        repoMap[row.repo] = (repoMap[row.repo] || 0) + commitCount;
+        recentCommits += commitCount;
       }
     });
-    
-    return { repoStats, total: totalCommits };
-  } catch (e) { 
-    console.error('UnifiedData Error:', e);
-    return { repoStats: { "Victor-Vaglieri/LiveFolio": 1 }, total: 1 }; 
+
+    const sortedRepos = Object.entries(repoMap).sort((a, b) => b[1] - a[1]);
+
+    return {
+      repoStats: sortedRepos,
+      recentCommits,
+      totalEvents,
+      trackedRepos,
+      lastEventAt: latestTimestampMs > 0 ? new Date(latestTimestampMs).toISOString() : null,
+    };
+  } catch (e) {
+    console.error("TelemetryData Error:", e);
+    return {
+      repoStats: [],
+      recentCommits: 0,
+      totalEvents: 0,
+      trackedRepos: 0,
+      lastEventAt: null,
+    };
   }
 }
 
-export default async function HomePage({ searchParams }: { searchParams: { ref?: string; source?: string } }) {
+function formatRelativeTime(isoDate: string | null): string {
+  if (!isoDate) return "No events yet";
+  const date = new Date(isoDate);
+  if (Number.isNaN(date.getTime())) return "Unavailable";
+
+  const diffSeconds = Math.floor((Date.now() - date.getTime()) / 1000);
+  if (diffSeconds < 60) return "Just now";
+  const diffMinutes = Math.floor(diffSeconds / 60);
+  if (diffMinutes < 60) return `${diffMinutes}m ago`;
+  const diffHours = Math.floor(diffMinutes / 60);
+  if (diffHours < 24) return `${diffHours}h ago`;
+  const diffDays = Math.floor(diffHours / 24);
+  if (diffDays < 30) return `${diffDays}d ago`;
+
+  return date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+}
+
+const STAGGER_CLASSES = [
+  "stagger-1",
+  "stagger-2",
+  "stagger-3",
+  "stagger-4",
+  "stagger-5",
+  "stagger-6",
+  "stagger-7",
+  "stagger-8",
+];
+
+export default async function HomePage({
+  searchParams,
+}: {
+  searchParams: { ref?: string; source?: string };
+}) {
   const source = searchParams.ref || searchParams.source || null;
   let settings: Record<string, string> = {};
   try {
-    await trackVisit(source, '/');
+    await trackVisit(source, "/");
     await initSettingsTable();
     settings = await getAllSettings();
-  } catch (e) { console.error('DB Offline'); }
+  } catch {
+    console.error("DB Offline");
+  }
 
-  const ghProfile = await getGitHubProfile();
-  const readmeSkills = await getSkillsFromREADME();
-  const { repoStats, total: totalEvents } = await getUnifiedData();
-  const certificates = await getCertificates();
-  
-  const hireStatus = settings.hire_status || 'available';
-  const companyName = settings.company_name || '';
-  const bio = settings.bio || ghProfile.bio;
-  const role = settings.role || "Fullstack Developer & AI Engineering Student";
+  const [ghProfile, readmeSkills, telemetry, certificates] = await Promise.all([
+    getGitHubProfile(),
+    getSkillsFromREADME(),
+    getTelemetryData(),
+    getCertificates(),
+  ]);
+
+  const hireStatus = settings.hire_status || "available";
+  const companyName = settings.company_name || "";
+  const bio =
+    settings.bio ||
+    ghProfile.bio ||
+    "Software Engineer focused on Back-end Development, Data Engineering, and Applied AI.";
+  const role = settings.role || "Back-end Developer | Data Engineering & AI";
 
   const skills = [
-    { category: "Back-end & Languages", items: readmeSkills.Backend, icon: <Server size={18} className="text-green-400" />, color: "border-green-500/40 bg-green-500/5 text-green-300 shadow-green-500/10" },
-    { category: "AI & Data Engineering", items: readmeSkills.AI, icon: <Sparkles size={18} className="text-purple-400" />, color: "border-purple-500/40 bg-purple-500/5 text-purple-300 shadow-purple-500/10" },
-    { category: "Databases & Messaging", items: readmeSkills.Databases, icon: <Database size={18} className="text-red-400" />, color: "border-red-500/40 bg-red-500/5 text-red-300 shadow-red-500/10" },
-    { category: "DevOps & Infrastructure", items: readmeSkills.DevOps, icon: <Wrench size={18} className="text-orange-400" />, color: "border-orange-500/40 bg-orange-500/5 text-orange-300 shadow-orange-500/10" },
-    { category: "Front-end", items: readmeSkills.Frontend, icon: <Code size={18} className="text-blue-400" />, color: "border-blue-500/40 bg-blue-500/5 text-blue-300 shadow-blue-500/10" },
-    { category: "Testing & Automation", items: readmeSkills.Testing, icon: <ShieldCheck size={18} className="text-cyan-400" />, color: "border-cyan-500/40 bg-cyan-500/5 text-cyan-300 shadow-cyan-500/10" },
+    {
+      category: "Back-end & Languages",
+      items: readmeSkills.Backend,
+      icon: Server,
+      iconColor: "text-vscode-success",
+    },
+    {
+      category: "AI & Data Engineering",
+      items: readmeSkills.AI,
+      icon: Sparkles,
+      iconColor: "text-vscode-icon-code",
+    },
+    {
+      category: "Databases & Messaging",
+      items: readmeSkills.Databases,
+      icon: Database,
+      iconColor: "text-vscode-highlight",
+    },
+    {
+      category: "DevOps & Infrastructure",
+      items: readmeSkills.DevOps,
+      icon: Wrench,
+      iconColor: "text-vscode-icon-stats",
+    },
+    {
+      category: "Front-end",
+      items: readmeSkills.Frontend,
+      icon: Code,
+      iconColor: "text-vscode-icon-md",
+    },
+    {
+      category: "Testing & Automation",
+      items: readmeSkills.Testing,
+      icon: ShieldCheck,
+      iconColor: "text-vscode-string",
+    },
   ];
 
+  const socialLinks = [
+    { label: "GitHub", href: GITHUB_URL, icon: Github },
+    { label: "LinkedIn", href: LINKEDIN_URL, icon: Linkedin },
+    { label: "LeetCode", href: LEETCODE_URL, icon: Code2 },
+  ].filter((link) => link.href && link.href !== "#");
+
+  const topRepos = telemetry.repoStats.slice(0, 6);
+  const maxRepoCommits = Math.max(...topRepos.map(([, count]) => count), 1);
+
   return (
-    <div className="max-w-4xl mx-auto py-8 space-y-12 font-sans selection:bg-vscode-highlight/30 text-vscode-text">
+    <div className="max-w-5xl page-container animate-fade-up">
+      {/* Hero */}
       <section className="space-y-6">
-        <div className="flex flex-col md:flex-row items-center gap-8 border-b border-vscode-border pb-8">
-          <div className="relative w-48 h-48 rounded-full overflow-hidden border-2 border-vscode-highlight shadow-xl shadow-vscode-highlight/10">
-            <img src={ghProfile.avatar_url} alt={ghProfile.name} className="w-full h-full object-cover" />
+        <div className="flex items-center gap-2 text-vscode-comment font-mono text-xs">
+          <span>{"// about.md — Engineer Profile & Live Telemetry"}</span>
+        </div>
+
+        <div className="flex flex-col md:flex-row items-center md:items-start gap-6 md:gap-8 border-b border-vscode-border pb-8">
+          <div className="relative w-32 h-32 md:w-40 md:h-40 rounded-full overflow-hidden border border-vscode-highlight/60 bg-vscode-sidebar shrink-0">
+            <img
+              src={ghProfile.avatar_url}
+              alt={`${ghProfile.name || ghProfile.login} profile photo`}
+              className="w-full h-full object-cover"
+            />
           </div>
-          <div className="text-center md:text-left space-y-4">
-            <h1 className="text-4xl font-bold text-vscode-highlight"># {ghProfile.name || ghProfile.login}</h1>
-            <p className="text-xl text-vscode-text/70">&gt; {role}</p>
-            <div className="flex flex-wrap gap-3 justify-center md:justify-start items-center">
-               {hireStatus === 'available' && <span className="flex items-center gap-1 text-[12px] bg-vscode-success/10 text-vscode-success px-2 py-0.5 rounded border border-vscode-success/30"><span className="w-1.5 h-1.5 rounded-full bg-vscode-success animate-pulse"></span>Available for Hire</span>}
-               {hireStatus === 'open' && <span className="flex items-center gap-1 text-[12px] bg-vscode-highlight/10 text-vscode-highlight px-2 py-0.5 rounded border border-vscode-highlight/30"><span className="w-1.5 h-1.5 rounded-full bg-vscode-highlight animate-pulse"></span>Open to Opportunities {companyName && `(at ${companyName})`}</span>}
-               {hireStatus === 'busy' && <span className="flex items-center gap-1 text-[12px] bg-vscode-comment/10 text-vscode-comment px-2 py-0.5 rounded border border-vscode-comment/30"><span className="w-1.5 h-1.5 rounded-full bg-vscode-comment"></span>Working {companyName && `at ${companyName}`}</span>}
+
+          <div className="text-center md:text-left space-y-4 min-w-0 flex-1">
+            <div className="space-y-2">
+              <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-vscode-text">
+                {ghProfile.name || ghProfile.login}
+              </h1>
+              <p className="text-base sm:text-lg text-vscode-highlight font-medium">
+                {role}
+              </p>
             </div>
-            <div className="flex flex-wrap gap-2 justify-center md:justify-start pt-2">
-              <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/github-%2324292e.svg?&style=for-the-badge&logo=github&logoColor=white" alt="github" className="h-6" /></a>
-              <a href={LINKEDIN_URL} target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/linkedin-%231E77B5.svg?&style=for-the-badge&logo=linkedin&logoColor=white" alt="linkedin" className="h-6" /></a>
-              <a href={LEETCODE_URL} target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/-LeetCode-FFA116?style=for-the-badge&logo=LeetCode&logoColor=black" alt="leetcode" className="h-6" /></a>
+
+            <div className="flex flex-wrap gap-2.5 justify-center md:justify-start items-center">
+              {hireStatus === "available" && (
+                <span className="inline-flex items-center gap-2 text-xs font-medium bg-vscode-success/10 text-vscode-success px-2.5 py-1 rounded-md border border-vscode-success/30">
+                  <span
+                    className="w-2 h-2 rounded-full bg-vscode-success animate-status-pulse"
+                    aria-hidden="true"
+                  />
+                  Available for Hire
+                </span>
+              )}
+              {hireStatus === "open" && (
+                <span className="inline-flex items-center gap-2 text-xs font-medium bg-vscode-highlight/10 text-vscode-highlight px-2.5 py-1 rounded-md border border-vscode-highlight/30">
+                  <span
+                    className="w-2 h-2 rounded-full bg-vscode-highlight animate-status-pulse"
+                    aria-hidden="true"
+                  />
+                  Open to Opportunities {companyName && `(at ${companyName})`}
+                </span>
+              )}
+              {hireStatus === "busy" && (
+                <span className="inline-flex items-center gap-2 text-xs font-medium bg-vscode-sidebar text-vscode-comment px-2.5 py-1 rounded-md border border-vscode-border">
+                  <span className="w-2 h-2 rounded-full bg-vscode-comment" aria-hidden="true" />
+                  Working {companyName && `at ${companyName}`}
+                </span>
+              )}
             </div>
+
+            {socialLinks.length > 0 && (
+              <div className="flex flex-wrap gap-2.5 justify-center md:justify-start pt-1">
+                {socialLinks.map((link) => {
+                  const Icon = link.icon;
+                  return (
+                    <a
+                      key={link.label}
+                      href={link.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="group inline-flex items-center gap-2 px-3 py-1.5 rounded-md text-xs font-medium bg-vscode-sidebar border border-vscode-border text-vscode-text hover:bg-vscode-surface2 hover:border-vscode-highlight/60 transition-colors duration-150 focus-ring"
+                    >
+                      <Icon size={14} className="text-vscode-comment group-hover:text-vscode-highlight transition-colors" aria-hidden="true" />
+                      <span>{link.label}</span>
+                      <ArrowUpRight
+                        size={13}
+                        className="text-vscode-comment group-hover:text-vscode-highlight transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-focus-visible:translate-x-0.5 group-focus-visible:-translate-y-0.5"
+                        aria-hidden="true"
+                      />
+                      <span className="sr-only">(opens in a new tab)</span>
+                    </a>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </div>
-        <div className="bg-vscode-sidebar/20 p-4 rounded border-l-4 border-vscode-highlight text-vscode-text/90 italic leading-relaxed whitespace-pre-wrap">"{bio}"</div>
+
+        <div className="bg-vscode-sidebar border border-vscode-border border-l-2 border-l-vscode-highlight p-5 rounded-lg text-sm sm:text-[15px] text-vscode-text leading-relaxed whitespace-pre-wrap">
+          {bio}
+        </div>
       </section>
 
-      <section className="space-y-6">
-        <h2 className="text-2xl font-bold border-b border-vscode-border pb-2 text-vscode-highlight">## Technical Stack</h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {skills.map((skill, idx) => (
-            <div key={idx} className={`p-5 border rounded-lg transition-all duration-300 hover:scale-[1.02] ${skill.color}`}>
-              <div className="flex items-center gap-3 font-black mb-4 uppercase tracking-tighter text-sm">
-                {skill.icon}
-                <span>{skill.category}</span>
+      {/* Technical Stack */}
+      <section className="space-y-5">
+        <div className="border-b border-vscode-border pb-3">
+          <h2 className="text-xl font-semibold text-vscode-text">Technical Stack</h2>
+          <p className="text-xs text-vscode-comment mt-1">
+            Core languages, backend ecosystems, data pipelines, and infrastructure tools.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {skills.map((skill, idx) => {
+            const Icon = skill.icon;
+            return (
+              <div
+                key={skill.category}
+                className={`p-5 border border-vscode-border rounded-lg bg-vscode-sidebar/80 hover:border-vscode-border/80 transition-colors duration-150 animate-fade-up ${
+                  STAGGER_CLASSES[idx] || ""
+                }`}
+              >
+                <div className="flex items-center gap-2.5 font-semibold mb-3.5 text-sm text-vscode-text">
+                  <Icon size={16} className={skill.iconColor} aria-hidden="true" />
+                  <h3>{skill.category}</h3>
+                </div>
+                {skill.items.length > 0 ? (
+                  <div className="flex flex-wrap gap-2">
+                    {skill.items.map((item) => (
+                      <span
+                        key={item}
+                        className="text-xs font-medium px-2.5 py-1 border border-vscode-border rounded-md bg-vscode-bg text-vscode-text"
+                      >
+                        {item}
+                      </span>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs text-vscode-comment italic">
+                    Skills unavailable from GitHub profile README.
+                  </p>
+                )}
               </div>
-              <div className="flex flex-wrap gap-2">
-                {skill.items.map((item, i) => (
-                  <span key={i} className={`text-[13px] font-bold px-3 py-1.5 border rounded shadow-sm backdrop-blur-sm transition-all hover:brightness-125 ${skill.color}`}>
-                    {item}
-                  </span>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Certificates */}
+      <section className="space-y-5">
+        <div className="border-b border-vscode-border pb-3">
+          <h2 className="text-xl font-semibold text-vscode-text">Certificates</h2>
+          <p className="text-xs text-vscode-comment mt-1">
+            Verified credentials synced directly from the GitHub profile repository.
+          </p>
+        </div>
+
+        {certificates.length > 0 ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {certificates.map((cert, idx) => (
+              <a
+                key={cert.link}
+                href={cert.link}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={`group flex items-center justify-between gap-4 p-4 border border-vscode-border rounded-lg bg-vscode-sidebar/80 hover:bg-vscode-surface2/70 hover:border-vscode-highlight/50 transition-colors duration-150 focus-ring animate-fade-up ${
+                  idx < STAGGER_CLASSES.length ? STAGGER_CLASSES[idx] : ""
+                }`}
+              >
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <FileCheck className="text-vscode-success w-5 h-5 shrink-0" aria-hidden="true" />
+                  <div className="min-w-0">
+                    <h3 className="font-semibold text-vscode-text text-sm truncate">
+                      {cert.name}
+                    </h3>
+                    {cert.school && (
+                      <p className="text-xs text-vscode-comment uppercase tracking-wide mt-0.5 truncate">
+                        {cert.school}
+                      </p>
+                    )}
+                  </div>
+                </div>
+                <ArrowUpRight
+                  size={16}
+                  className="text-vscode-comment opacity-80 group-hover:opacity-100 group-hover:text-vscode-highlight shrink-0 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-focus-visible:translate-x-0.5 group-focus-visible:-translate-y-0.5"
+                  aria-hidden="true"
+                />
+                <span className="sr-only">(opens in a new tab)</span>
+              </a>
+            ))}
+          </div>
+        ) : (
+          <div className="p-6 text-center border border-dashed border-vscode-border rounded-lg bg-vscode-sidebar/40">
+            <p className="text-vscode-comment text-sm">No certificates available at the moment.</p>
+          </div>
+        )}
+      </section>
+
+      {/* Performance Analytics */}
+      <section className="space-y-5">
+        <div className="border-b border-vscode-border pb-3">
+          <h2 className="text-xl font-semibold text-vscode-text">Event-Driven Telemetry</h2>
+          <p className="text-xs text-vscode-comment mt-1">
+            Real-time GitHub webhook ingestion metrics persisted in PostgreSQL via Redis Streams and Spring Boot.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="p-5 border border-vscode-border rounded-lg bg-vscode-sidebar/80 space-y-4">
+            <h3 className="text-xs font-semibold text-vscode-comment uppercase tracking-wider flex items-center gap-2">
+              <BarChart3 size={14} className="text-vscode-highlight" aria-hidden="true" />
+              Recent Repository Activity (Last 100 Events)
+            </h3>
+
+            {topRepos.length > 0 ? (
+              <div className="space-y-3.5">
+                {topRepos.map(([name, count], idx) => (
+                  <div key={name} className="space-y-1.5">
+                    <div className="flex justify-between items-baseline gap-3 text-xs sm:text-sm font-mono tabular-nums">
+                      <span className="text-vscode-text truncate">{name}</span>
+                      <span className="text-vscode-highlight shrink-0">
+                        {count} {count === 1 ? "commit" : "commits"}
+                      </span>
+                    </div>
+                    <div className="h-1.5 bg-vscode-bg border border-vscode-border/60 rounded-full overflow-hidden">
+                      <div
+                        className={`h-full bg-vscode-highlight rounded-full animate-bar-grow ${
+                          STAGGER_CLASSES[idx] || ""
+                        }`}
+                        style={{ width: `${(count / maxRepoCommits) * 100}%` }}
+                      />
+                    </div>
+                  </div>
                 ))}
               </div>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <section className="space-y-6">
-        <h2 className="text-2xl font-bold border-b border-vscode-border pb-2 text-vscode-highlight">## Certificates</h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          {certificates.length > 0 ? certificates.map((cert: Certificate, idx: number) => (
-            <div key={idx} className="flex items-center justify-between p-4 border border-vscode-border rounded bg-vscode-sidebar/5 hover:bg-vscode-sidebar/20 transition-colors group">
-              <div className="flex items-center gap-4"><FileCheck className="text-vscode-success w-5 h-5" /><div><h3 className="font-bold text-vscode-text text-sm">{cert.name}</h3><p className="text-[10px] text-vscode-comment uppercase font-bold">{cert.school}</p></div></div>
-              <a href={cert.link} target="_blank" rel="noopener noreferrer" className="text-vscode-highlight p-2 opacity-40 group-hover:opacity-100 transition-opacity"><ExternalLink size={16} /></a>
-            </div>
-          )) : <p className="text-vscode-comment italic text-sm">No certificates detected.</p>}
-        </div>
-      </section>
-
-      <section className="space-y-6">
-        <h2 className="text-2xl font-bold border-b border-vscode-border pb-2 text-vscode-highlight">## Performance Analytics</h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-          <div className="space-y-4">
-             <h3 className="text-sm font-bold text-vscode-comment uppercase tracking-widest flex items-center gap-2"><BarChart3 size={14} /> System Throughput / Repo</h3>
-             <div className="space-y-3">
-                {Object.entries(repoStats).length > 0 ? (
-                  Object.entries(repoStats).slice(0, 6).map(([name, count]) => (
-                    <div key={name} className="space-y-1">
-                      <div className="flex justify-between text-[14px] font-mono opacity-80"><span>{name}</span><span className="text-vscode-highlight">{count} ops</span></div>
-                      <div className="h-1.5 bg-vscode-sidebar rounded-full overflow-hidden"><div className="h-full bg-vscode-highlight transition-all" style={{ width: `${(Number(count)/Math.max(totalEvents, 1))*100}%` }} /></div>
-                    </div>
-                  ))
-                ) : (
-                  <div className="py-4 text-center border border-dashed border-vscode-border rounded bg-vscode-sidebar/5">
-                    <p className="text-vscode-comment text-xs italic">Awaiting telemetry data from GitHub...</p>
-                    <p className="text-[10px] text-vscode-comment/50 mt-1 uppercase tracking-widest">Connect your first webhook to begin</p>
-                  </div>
-                )}
-             </div>
-
+            ) : (
+              <div className="py-6 px-4 text-center border border-dashed border-vscode-border rounded-lg bg-vscode-bg/50">
+                <p className="text-vscode-comment text-sm">Awaiting telemetry data from GitHub.</p>
+                <p className="text-xs text-vscode-comment mt-1">
+                  Connect a GitHub webhook to start recording push events.
+                </p>
+              </div>
+            )}
           </div>
-          <div className="space-y-4">
-             <h3 className="text-sm font-bold text-vscode-comment uppercase tracking-widest flex items-center gap-2"><Activity size={14} /> System Health & Tech Metrics</h3>
-             <div className="grid grid-cols-2 gap-4">
-                <div className="p-3 border border-vscode-border bg-vscode-sidebar/5 rounded-sm"><span className="text-[12px] text-vscode-comment uppercase block">Core Integrity</span><span className="text-xl font-bold text-vscode-success">99.9%</span></div>
-                <div className="p-3 border border-vscode-border bg-vscode-sidebar/5 rounded-sm"><span className="text-[12px] text-vscode-comment uppercase block">Event Latency</span><span className="text-xl font-bold text-blue-400">~14ms</span></div>
-                <div className="p-3 border border-vscode-border bg-vscode-sidebar/5 rounded-sm"><span className="text-[12px] text-vscode-comment uppercase block">Active Streams</span><span className="text-xl font-bold text-vscode-highlight">Node_Live</span></div>
-                <div className="p-3 border border-vscode-border bg-vscode-sidebar/5 rounded-sm"><span className="text-[12px] text-vscode-comment uppercase block">Total Cycles</span><span className="text-xl font-bold text-vscode-text">{(totalEvents || 0) * 12}</span></div>
-             </div>
+
+          <div className="p-5 border border-vscode-border rounded-lg bg-vscode-sidebar/80 space-y-4">
+            <h3 className="text-xs font-semibold text-vscode-comment uppercase tracking-wider flex items-center gap-2">
+              <Activity size={14} className="text-vscode-success" aria-hidden="true" />
+              Ingestion Overview
+            </h3>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div className="p-3.5 border border-vscode-border bg-vscode-bg rounded-md">
+                <span className="text-xs text-vscode-comment block">Total Events</span>
+                <span className="text-2xl font-bold font-mono tabular-nums text-vscode-success mt-1 block">
+                  {telemetry.totalEvents}
+                </span>
+              </div>
+              <div className="p-3.5 border border-vscode-border bg-vscode-bg rounded-md">
+                <span className="text-xs text-vscode-comment block">Tracked Repos</span>
+                <span className="text-2xl font-bold font-mono tabular-nums text-vscode-highlight mt-1 block">
+                  {telemetry.trackedRepos}
+                </span>
+              </div>
+              <div className="p-3.5 border border-vscode-border bg-vscode-bg rounded-md">
+                <span className="text-xs text-vscode-comment block">Last Event</span>
+                <span className="text-base font-semibold font-mono tabular-nums text-vscode-text mt-1.5 block truncate">
+                  {formatRelativeTime(telemetry.lastEventAt)}
+                </span>
+              </div>
+              <div className="p-3.5 border border-vscode-border bg-vscode-bg rounded-md">
+                <span className="text-xs text-vscode-comment block">Recent Commits</span>
+                <span className="text-2xl font-bold font-mono tabular-nums text-vscode-text mt-1 block">
+                  {telemetry.recentCommits}
+                </span>
+              </div>
+            </div>
+
+            <div className="p-3.5 border border-vscode-border bg-vscode-bg rounded-md flex items-center gap-2.5 text-xs font-mono text-vscode-comment">
+              <Workflow size={14} className="text-vscode-highlight shrink-0" aria-hidden="true" />
+              <span className="truncate">
+                GitHub Webhook → Redis Streams → Spring Boot → PostgreSQL
+              </span>
+            </div>
           </div>
-        </div>
-        <div className="p-4 border border-vscode-border bg-vscode-sidebar/10 rounded flex items-center justify-between">
-            <div className="flex items-center gap-2 text-vscode-comment text-sm font-mono"><Zap size={14} className="text-yellow-500" /><span>TOTAL_SYSTEM_EVENTS_PROCESSED:</span></div>
-            <span className="text-2xl font-black text-vscode-success">{totalEvents || 0}</span>
         </div>
       </section>
     </div>

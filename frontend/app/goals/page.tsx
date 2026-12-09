@@ -1,102 +1,135 @@
-import { Milestone, Flag, Compass, CheckCircle2 } from "lucide-react";
+import { Flag, Compass, Check, ChevronRight } from "lucide-react";
 
-export const dynamic = 'force-dynamic';
+export const dynamic = "force-dynamic";
+
+const STAGGER_CLASSES = ["stagger-1", "stagger-2", "stagger-3"];
 
 export default function GoalsPage() {
   const milestones = [
-    { 
-      title: "Core Infrastructure & Security", 
-      status: "completed", 
+    {
+      title: "Core Infrastructure & Security",
+      status: "completed" as const,
       tasks: [
-        "Redis Stream Ingestion (Upstash)", 
-        "Java 21 / Spring Boot processing real-time events", 
-        "PostgreSQL Persistence (Supabase Pooler)", 
-        "IPv4/IPv6 Dual-stack routing compatibility",
-        "Rate Limiting per IP for Webhook protection",
-        "SSL/TLS Encryption for all database connections",
-        "Language Skills auto-update from repository analysis"
-      ] 
+        "Redis Streams ingestion pipeline (Upstash)",
+        "Java 21 / Spring Boot 3 real-time event processing",
+        "PostgreSQL persistence via Supabase connection pooler",
+        "IPv4/IPv6 dual-stack routing compatibility",
+        "Per-IP rate limiting for webhook protection",
+        "SSL/TLS encryption for database connections",
+        "Automated skill synchronization from GitHub profile analysis",
+      ],
     },
-    { 
-      title: "UI/UX & Branding", 
-      status: "completed", 
+    {
+      title: "UI/UX & Design System",
+      status: "completed" as const,
       tasks: [
-        "VS Code '2026 Dark' Theme integration", 
-        "Dynamic Stats Dashboard", 
-        "Mobile-friendly Responsive Design",
-        "Centralized Design System via Tailwind + CSS Variables"
-      ] 
+        "Engineering Telemetry Workspace dark design system",
+        "Dynamic repository & event analytics dashboard",
+        "Responsive shell across desktop, tablet, and mobile",
+        "Tokenized RGB CSS variables with WCAG AA contrast",
+      ],
     },
-    { 
-      title: "Advanced Tracking & Visibility", 
-      status: "completed", 
+    {
+      title: "Recruitment & ATS Tooling",
+      status: "completed" as const,
       tasks: [
-        "Downloadable dynamic CV (PDF generation)",
-        "Automated CV Skill Extraction & Tagging",
-        "CV Management Base (CRUD with filtering)",
-        "Customizable Skills Dictionary with automated matching"
-      ] 
-    }
+        "Multi-variant CV PDF storage and preview",
+        "Automated CV skill extraction & manual tagging",
+        "Structured CV management workspace with filtering",
+        "Customizable skills dictionary and job description matching",
+      ],
+    },
   ];
 
   return (
-    <div className="max-w-4xl mx-auto py-8 space-y-12 font-sans selection:bg-vscode-highlight/30 text-vscode-text">
-      <section className="space-y-6">
-        <div className="flex items-center gap-3">
-            <Flag className="text-vscode-highlight" size={32} />
-            <h1 className="text-4xl font-bold text-vscode-highlight"># Roadmap & Goals</h1>
+    <div className="max-w-5xl page-container animate-fade-up">
+      <header className="space-y-2 border-b border-vscode-border pb-6">
+        <div className="flex items-center gap-2 text-vscode-comment font-mono text-xs">
+          <Flag size={14} aria-hidden="true" />
+          <span>{"// goals.md — Architecture & Delivery Roadmap"}</span>
         </div>
-        <p className="text-vscode-comment italic leading-relaxed">
-            // High-performance engineering meets professional visibility.<br/>
-            // Status: Systems operational, tracking evolution in real-time.
+        <h1 className="text-3xl font-bold tracking-tight text-vscode-text">Roadmap &amp; Goals</h1>
+        <p className="text-sm text-vscode-comment">
+          High-reliability backend architecture paired with transparent, real-time engineering visibility.
         </p>
-      </section>
+      </header>
 
       <div className="space-y-10">
-        {milestones.map((milestone, idx) => (
-          <div key={idx} className="relative pl-10 border-l-2 border-vscode-border/50 space-y-4">
-            <div className={`absolute -left-[13px] top-0 w-6 h-6 rounded-full border-4 border-vscode-bg flex items-center justify-center ${
-              milestone.status === 'completed' ? 'bg-vscode-success text-vscode-bg' : 
-              milestone.status === 'in-progress' ? 'bg-vscode-highlight animate-pulse' : 'bg-vscode-sidebar'
-            }`}>
-                {milestone.status === 'completed' && <CheckCircle2 size={12} strokeWidth={4} />}
-            </div>
-            
-            <div className="space-y-1">
-                <h2 className="text-2xl font-bold flex items-center gap-2">
-                {milestone.title}
-                <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded border tracking-widest ${
-                    milestone.status === 'completed' ? 'text-vscode-success border-vscode-success/30 bg-vscode-success/5' : 
-                    milestone.status === 'in-progress' ? 'text-vscode-highlight border-vscode-highlight/30 bg-vscode-highlight/5' : 'text-vscode-comment border-vscode-comment/30 bg-vscode-sidebar/5'
-                }`}>
-                    {milestone.status}
-                </span>
-                </h2>
-            </div>
+        {milestones.map((milestone, idx) => {
+          const isCompleted = milestone.status === "completed";
 
-            <ul className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2">
-              {milestone.tasks.map((task, i) => (
-                <li key={i} className="flex items-start gap-3 text-[14px] text-vscode-text/70 bg-vscode-sidebar/5 p-2 rounded border border-vscode-border/20 hover:border-vscode-border transition-colors">
-                  <span className={`mt-1 font-mono font-bold ${milestone.status === 'completed' ? 'text-vscode-success' : 'text-vscode-comment'}`}>
-                    {milestone.status === 'completed' ? '✔' : '»'}
-                  </span>
-                  {task}
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
+          return (
+            <section
+              key={milestone.title}
+              className={`relative pl-8 sm:pl-10 border-l-2 border-vscode-border space-y-4 animate-fade-up ${
+                STAGGER_CLASSES[idx] || ""
+              }`}
+            >
+              <div
+                className={`absolute -left-[13px] top-0.5 w-6 h-6 rounded-full border-4 border-vscode-bg flex items-center justify-center ${
+                  isCompleted
+                    ? "bg-vscode-success text-vscode-bg"
+                    : "bg-vscode-sidebar text-vscode-comment"
+                }`}
+                aria-hidden="true"
+              >
+                {isCompleted ? <Check size={12} strokeWidth={3} /> : <ChevronRight size={12} />}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3">
+                <h2 className="text-xl font-semibold text-vscode-text">{milestone.title}</h2>
+                <span
+                  className={`text-xs font-mono font-medium uppercase px-2.5 py-0.5 rounded-md border ${
+                    isCompleted
+                      ? "text-vscode-success border-vscode-success/30 bg-vscode-success/10"
+                      : "text-vscode-comment border-vscode-border bg-vscode-sidebar"
+                  }`}
+                >
+                  {milestone.status}
+                </span>
+              </div>
+
+              <ul className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {milestone.tasks.map((task) => (
+                  <li
+                    key={task}
+                    className="flex items-start gap-2.5 text-sm text-vscode-text/90 bg-vscode-sidebar/80 p-3.5 rounded-lg border border-vscode-border"
+                  >
+                    {isCompleted ? (
+                      <Check
+                        size={15}
+                        className="mt-0.5 text-vscode-success shrink-0"
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <ChevronRight
+                        size={15}
+                        className="mt-0.5 text-vscode-comment shrink-0"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span>{task}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          );
+        })}
       </div>
 
-      <section className="p-8 border border-vscode-highlight/20 bg-vscode-highlight/5 rounded-2xl flex flex-col md:flex-row items-center gap-8 relative overflow-hidden group">
-        <div className="absolute top-0 right-0 p-4 opacity-5">
-            <Compass size={120} />
+      <section className="p-6 sm:p-8 border border-vscode-highlight/30 bg-vscode-sidebar rounded-lg flex flex-col md:flex-row items-start md:items-center gap-6">
+        <div className="p-3 rounded-lg bg-vscode-highlight/10 border border-vscode-highlight/30 shrink-0">
+          <Compass size={28} className="text-vscode-highlight" aria-hidden="true" />
         </div>
-        <Compass size={48} className="text-vscode-highlight shrink-0 group-hover:rotate-45 transition-transform duration-700" />
-        <div className="space-y-3 relative z-10 text-center md:text-left">
-          <h3 className="text-xl font-bold text-vscode-text">The Engineering Mission</h3>
-          <p className="text-vscode-text/60 leading-relaxed max-w-2xl">
-            Continuously evolving the **LiveFolio** ecosystem to bridge the gap between open-source contributions and professional visibility. We prioritize **low latency**, **high availability**, and **technical transparency**.
+        <div className="space-y-2">
+          <h2 className="text-lg font-semibold text-vscode-text">The Engineering Mission</h2>
+          <p className="text-sm text-vscode-comment leading-relaxed max-w-2xl">
+            Continuously evolving the{" "}
+            <strong className="font-semibold text-vscode-text">LiveFolio</strong> ecosystem to
+            bridge the gap between open-source engineering and professional visibility. The system
+            prioritizes <strong className="font-semibold text-vscode-text">low latency</strong>,{" "}
+            <strong className="font-semibold text-vscode-text">high availability</strong>, and{" "}
+            <strong className="font-semibold text-vscode-text">technical transparency</strong>.
           </p>
         </div>
       </section>
