@@ -140,7 +140,7 @@ function CVManageContent() {
     <div className="max-w-6xl mx-auto py-4 sm:py-6 space-y-6 animate-fade-up">
       <header className="border-b border-vscode-border pb-5">
         <p className="text-xs font-mono text-vscode-comment">{"// admin/cv/manage"}</p>
-        <h1 className="text-3xl font-bold tracking-tight text-vscode-text mt-1">
+        <h1 className="text-3xl font-bold tracking-tight text-vscode-heading mt-1">
           Gerenciar Currículos
         </h1>
         <p className="text-sm text-vscode-comment mt-1">
@@ -184,11 +184,11 @@ function CVManageContent() {
           {cvs.map((cv) => (
             <div
               key={cv.id}
-              className="border border-vscode-border rounded-lg bg-vscode-sidebar/80 overflow-hidden"
+              className="surface-card rounded-lg overflow-hidden"
             >
               <div className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="space-y-1 min-w-0">
-                  <h2 className="font-semibold text-base text-vscode-text truncate">{cv.title}</h2>
+                  <h2 className="font-semibold text-base text-vscode-heading truncate">{cv.title}</h2>
                   <p className="text-xs font-mono tabular-nums text-vscode-comment truncate">
                     {cv.file_name} • {new Date(cv.created_at).toLocaleDateString("pt-BR")}
                   </p>

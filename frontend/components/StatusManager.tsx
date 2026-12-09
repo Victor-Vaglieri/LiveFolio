@@ -73,7 +73,7 @@ export default function StatusManager({
   };
 
   return (
-    <div className="space-y-5 p-5 sm:p-6 border border-vscode-border rounded-lg bg-vscode-sidebar/80">
+    <div className="surface-card space-y-5 p-5 sm:p-6 rounded-lg">
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
         <div className="space-y-1.5">
           <label

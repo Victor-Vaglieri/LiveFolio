@@ -172,7 +172,7 @@ function SkillsDictionaryContent() {
     <div className="max-w-6xl mx-auto py-4 sm:py-6 space-y-8 animate-fade-up">
       <header className="border-b border-vscode-border pb-5">
         <p className="text-xs font-mono text-vscode-comment">{"// admin/cv/skills"}</p>
-        <h1 className="text-3xl font-bold tracking-tight text-vscode-text mt-1">
+        <h1 className="text-3xl font-bold tracking-tight text-vscode-heading mt-1">
           Dicionário de Tecnologias
         </h1>
         <p className="text-sm text-vscode-comment mt-1">
@@ -201,7 +201,7 @@ function SkillsDictionaryContent() {
       </div>
 
       {/* Formulário de Adição/Edição */}
-      <section className="bg-vscode-sidebar/80 p-5 sm:p-6 rounded-lg border border-vscode-border">
+      <section className="surface-card p-5 sm:p-6 rounded-lg">
         <h2 className="text-xs font-semibold uppercase tracking-wider text-vscode-comment mb-4">
           {editingSkill ? `Editando: ${editingSkill.name}` : "Adicionar Nova Skill"}
         </h2>
@@ -314,7 +314,7 @@ function SkillsDictionaryContent() {
 
       {/* Lista de Skills */}
       <section className="space-y-4">
-        <h2 className="text-lg font-semibold flex items-center gap-2 text-vscode-text">
+        <h2 className="text-lg font-semibold flex items-center gap-2 text-vscode-heading">
           <BookOpen className="text-vscode-highlight" size={18} aria-hidden="true" />
           <span>Skills Cadastradas ({skills.length})</span>
         </h2>
@@ -333,12 +333,12 @@ function SkillsDictionaryContent() {
             {skills.map((skill) => (
               <div
                 key={skill.id}
-                className="p-4 border border-vscode-border rounded-lg bg-vscode-sidebar/80 flex flex-col justify-between gap-4 hover:border-vscode-highlight/50 transition-colors duration-150"
+                className="surface-card p-4 rounded-lg flex flex-col justify-between gap-4 hover:border-vscode-highlight/50 transition-colors duration-150"
                 style={{ borderLeftWidth: "3px", borderLeftColor: skill.color || SKILL_PALETTE[0] }}
               >
                 <div>
                   <div className="flex justify-between items-center gap-2">
-                    <h3 className="font-semibold text-sm text-vscode-text truncate" title={skill.name}>
+                    <h3 className="font-semibold text-sm text-vscode-heading truncate" title={skill.name}>
                       {skill.name}
                     </h3>
                     <span

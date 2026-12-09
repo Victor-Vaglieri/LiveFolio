@@ -29,12 +29,18 @@ export default function Tabs() {
             key={file.href}
             href={file.href}
             aria-current={isActive ? "page" : undefined}
-            className={`shrink-0 flex items-center px-3.5 sm:px-4 border-r border-r-vscode-border border-t-2 text-xs sm:text-[13px] font-mono gap-2 transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-vscode-highlight ${
+            className={`relative shrink-0 flex items-center px-3.5 sm:px-4 border-r border-r-vscode-border text-xs sm:text-[13px] font-mono gap-2 transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-vscode-highlight ${
               isActive
-                ? "bg-vscode-bg border-t-vscode-highlight text-vscode-text font-medium"
-                : "border-t-transparent text-vscode-comment hover:text-vscode-text hover:bg-vscode-hover/50"
+                ? "bg-vscode-bg text-vscode-heading font-medium"
+                : "text-vscode-comment hover:text-vscode-text hover:bg-vscode-hover/60"
             }`}
           >
+            {isActive && (
+              <span
+                className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-vscode-highlight shadow-[0_1px_10px_rgba(57,148,188,0.28)]"
+                aria-hidden="true"
+              />
+            )}
             <Icon size={14} className={file.iconColor} aria-hidden="true" />
             <span>{file.name}</span>
           </Link>

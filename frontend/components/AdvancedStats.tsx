@@ -23,7 +23,7 @@ export default function AdvancedStats({
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
       {/* Visão Geral */}
-      <div className="p-5 bg-vscode-sidebar/80 border border-vscode-border rounded-lg">
+      <div className="surface-card p-5 rounded-lg">
         <h3 className="text-xs font-semibold text-vscode-comment uppercase tracking-wider flex items-center gap-2 mb-4">
           <Users size={15} className="text-vscode-highlight" aria-hidden="true" />
           Visão Geral
@@ -31,13 +31,13 @@ export default function AdvancedStats({
         <div className="space-y-4">
           <div className="flex justify-between items-baseline border-b border-vscode-border pb-3">
             <span className="text-sm text-vscode-text/90 font-medium">Total de Visualizações</span>
-            <span className="text-2xl font-bold font-mono tabular-nums text-vscode-highlight">
+            <span className="text-2xl font-bold font-mono tabular-nums text-vscode-heading">
               {totalVisits}
             </span>
           </div>
           <div className="flex justify-between items-baseline border-b border-vscode-border pb-3">
             <span className="text-sm text-vscode-text/90 font-medium">Visitantes Únicos (IPs)</span>
-            <span className="text-2xl font-bold font-mono tabular-nums text-vscode-success">
+            <span className="text-2xl font-bold font-mono tabular-nums text-vscode-heading">
               {uniqueVisitors}
             </span>
           </div>
@@ -45,7 +45,7 @@ export default function AdvancedStats({
       </div>
 
       {/* Páginas Mais Acessadas */}
-      <div className="p-5 bg-vscode-sidebar/80 border border-vscode-border rounded-lg">
+      <div className="surface-card p-5 rounded-lg">
         <h3 className="text-xs font-semibold text-vscode-comment uppercase tracking-wider flex items-center gap-2 mb-4">
           <Navigation size={15} className="text-vscode-highlight" aria-hidden="true" />
           Páginas Mais Acessadas
@@ -71,7 +71,7 @@ export default function AdvancedStats({
       </div>
 
       {/* Regiões Principais */}
-      <div className="p-5 bg-vscode-sidebar/80 border border-vscode-border rounded-lg">
+      <div className="surface-card p-5 rounded-lg">
         <h3 className="text-xs font-semibold text-vscode-comment uppercase tracking-wider flex items-center gap-2 mb-4">
           <Globe size={15} className="text-vscode-highlight" aria-hidden="true" />
           Regiões Principais
@@ -102,7 +102,7 @@ export default function AdvancedStats({
       </div>
 
       {/* Ambiente Técnico */}
-      <div className="col-span-1 md:col-span-2 lg:col-span-3 p-5 bg-vscode-sidebar/80 border border-vscode-border rounded-lg">
+      <div className="surface-card col-span-1 md:col-span-2 lg:col-span-3 p-5 rounded-lg">
         <h3 className="text-xs font-semibold text-vscode-comment uppercase tracking-wider flex items-center gap-2 mb-5">
           <MonitorSmartphone size={15} className="text-vscode-highlight" aria-hidden="true" />
           Ambiente Técnico

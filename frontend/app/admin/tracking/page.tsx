@@ -122,7 +122,7 @@ export default async function AdminTracking({
         <header className="border-b border-vscode-border pb-6 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
             <p className="text-xs font-mono text-vscode-comment">{"// admin/tracking"}</p>
-            <h1 className="text-3xl font-bold tracking-tight text-vscode-text mt-1">
+            <h1 className="text-3xl font-bold tracking-tight text-vscode-heading mt-1">
               Painel Administrativo
             </h1>
             <p className="text-sm text-vscode-comment mt-1">
@@ -140,7 +140,7 @@ export default async function AdminTracking({
 
         {/* Configurações do Sistema */}
         <section className="space-y-4">
-          <h2 className="text-lg font-semibold flex items-center gap-2 text-vscode-text">
+          <h2 className="text-lg font-semibold flex items-center gap-2 text-vscode-heading">
             <Settings className="w-5 h-5 text-vscode-highlight" aria-hidden="true" />
             <span>Configurações do Sistema</span>
           </h2>
@@ -161,7 +161,7 @@ export default async function AdminTracking({
 
         {/* Origens de Tráfego */}
         <section className="space-y-4">
-          <h2 className="text-lg font-semibold flex items-center gap-2 text-vscode-text">
+          <h2 className="text-lg font-semibold flex items-center gap-2 text-vscode-heading">
             <BarChart2 className="w-5 h-5 text-vscode-highlight" aria-hidden="true" />
             <span>Origens de Tráfego</span>
           </h2>
@@ -170,11 +170,11 @@ export default async function AdminTracking({
 
         {/* Tabela de Visitas */}
         <section className="space-y-4">
-          <h2 className="text-lg font-semibold flex items-center gap-2 text-vscode-text">
+          <h2 className="text-lg font-semibold flex items-center gap-2 text-vscode-heading">
             <Table className="w-5 h-5 text-vscode-highlight" aria-hidden="true" />
             <span>Logs Detalhados</span>
           </h2>
-          <div className="border border-vscode-border rounded-lg overflow-x-auto bg-vscode-sidebar/40">
+          <div className="surface-card rounded-lg overflow-x-auto">
             <table className="w-full min-w-[640px] text-sm text-left">
               <thead className="bg-vscode-sidebar text-vscode-comment uppercase text-xs font-semibold border-b border-vscode-border">
                 <tr>
@@ -238,7 +238,7 @@ export default async function AdminTracking({
     return (
       <div lang="pt-BR" className="flex flex-col items-center justify-center py-20 px-4">
         <ShieldCheck className="w-12 h-12 text-red-400 mb-3" aria-hidden="true" />
-        <h1 className="text-2xl font-bold text-vscode-text mb-2">Erro no Banco de Dados</h1>
+        <h1 className="text-2xl font-bold text-vscode-heading mb-2">Erro no Banco de Dados</h1>
         <p className="text-sm text-vscode-comment text-center max-w-md">
           Não foi possível conectar ao banco de dados. Verifique as variáveis de ambiente (DB_HOST,
           DB_USER, etc.) e confirme se o serviço está ativo.

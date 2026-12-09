@@ -55,7 +55,7 @@ export default function CVAdminHub({
     <div className="max-w-5xl mx-auto py-4 sm:py-6 space-y-8 animate-fade-up">
       <header className="border-b border-vscode-border pb-6">
         <p className="text-xs font-mono text-vscode-comment">{"// admin/cv"}</p>
-        <h1 className="text-3xl font-bold tracking-tight text-vscode-text mt-1">
+        <h1 className="text-3xl font-bold tracking-tight text-vscode-heading mt-1">
           CV Dinâmico &amp; ATS
         </h1>
         <p className="text-sm text-vscode-comment mt-1">
@@ -70,13 +70,13 @@ export default function CVAdminHub({
             <Link
               key={item.title}
               href={item.href}
-              className="group p-6 border border-vscode-border rounded-lg bg-vscode-sidebar/80 hover:border-vscode-highlight/60 hover:bg-vscode-surface2/70 transition-colors duration-150 flex flex-col gap-4 focus-ring"
+              className="surface-card group p-6 rounded-lg hover:border-vscode-highlight/50 hover:bg-vscode-surface2/70 transition-colors duration-150 flex flex-col gap-4 focus-ring"
             >
               <div className="p-2.5 bg-vscode-bg rounded-md w-fit border border-vscode-border group-hover:border-vscode-highlight/40 transition-colors">
                 <Icon size={24} className="text-vscode-highlight" aria-hidden="true" />
               </div>
               <div className="space-y-1.5">
-                <h2 className="text-lg font-semibold text-vscode-text group-hover:text-vscode-highlight transition-colors inline-flex items-center gap-2">
+                <h2 className="text-lg font-semibold text-vscode-heading group-hover:text-sky-300 transition-colors inline-flex items-center gap-2">
                   <span>{item.title}</span>
                   <ArrowRight
                     size={16}

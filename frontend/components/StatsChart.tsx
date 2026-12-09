@@ -48,7 +48,7 @@ export default function StatsChart({
     .join(", ")}.`;
 
   return (
-    <div className="flex flex-col md:flex-row items-center gap-8 bg-vscode-sidebar/80 border border-vscode-border p-6 rounded-lg">
+    <div className="surface-card flex flex-col md:flex-row items-center gap-8 p-6 rounded-lg">
       <div
         role="img"
         aria-label={ariaSummary}
@@ -56,7 +56,7 @@ export default function StatsChart({
         style={{ background: `conic-gradient(${conicGradientStr})` }}
       >
         <div className="absolute inset-0 m-auto w-32 h-32 bg-vscode-bg rounded-full flex flex-col items-center justify-center border border-vscode-border">
-          <span className="text-3xl font-bold font-mono tabular-nums text-vscode-highlight">
+          <span className="text-3xl font-bold font-mono tabular-nums text-vscode-heading">
             {total}
           </span>
           <span className="text-xs text-vscode-comment uppercase tracking-wider font-medium mt-1">

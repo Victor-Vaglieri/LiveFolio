@@ -118,7 +118,7 @@ function CVMatchContent() {
     <div className="max-w-6xl mx-auto py-4 sm:py-6 space-y-6 animate-fade-up">
       <header className="border-b border-vscode-border pb-5">
         <p className="text-xs font-mono text-vscode-comment">{"// admin/cv/match"}</p>
-        <h1 className="text-3xl font-bold tracking-tight text-vscode-text mt-1">Match de Vagas</h1>
+        <h1 className="text-3xl font-bold tracking-tight text-vscode-heading mt-1">Match de Vagas</h1>
         <p className="text-sm text-vscode-comment mt-1">
           Selecione ou extraia os requisitos da vaga para encontrar o currículo mais compatível.
         </p>
@@ -136,7 +136,7 @@ function CVMatchContent() {
         )}
       </div>
 
-      <section className="bg-vscode-sidebar/80 p-5 sm:p-6 rounded-lg border border-vscode-border space-y-4">
+      <section className="surface-card p-5 sm:p-6 rounded-lg space-y-4">
         <label
           htmlFor="job-description-input"
           className="block text-xs font-semibold uppercase tracking-wider text-vscode-comment"
@@ -167,7 +167,7 @@ function CVMatchContent() {
         </div>
       </section>
 
-      <section className="bg-vscode-sidebar/80 p-5 sm:p-6 rounded-lg border border-vscode-border space-y-4">
+      <section className="surface-card p-5 sm:p-6 rounded-lg space-y-4">
         <div className="flex justify-between items-center gap-3">
           <h2 className="text-xs font-semibold uppercase tracking-wider text-vscode-comment">
             Tecnologias Selecionadas ({selectedSkillIds.length})
@@ -213,7 +213,7 @@ function CVMatchContent() {
 
       {hasSearched && (
         <section aria-live="polite" className="space-y-5 animate-fade-up">
-          <h2 className="text-lg font-semibold flex items-center gap-2 text-vscode-text">
+          <h2 className="text-lg font-semibold flex items-center gap-2 text-vscode-heading">
             <Trophy size={18} className="text-vscode-highlight" aria-hidden="true" />
             <span>Resultados (Top 5)</span>
           </h2>
@@ -241,7 +241,7 @@ function CVMatchContent() {
                   <div className="space-y-3 flex-1 min-w-0">
                     <div className="space-y-1">
                       <div className="flex flex-wrap items-center gap-2.5">
-                        <h3 className="text-lg font-semibold text-vscode-text truncate">
+                        <h3 className="text-lg font-semibold text-vscode-heading truncate">
                           {cv.title}
                         </h3>
                         {index === 0 && (
@@ -270,7 +270,7 @@ function CVMatchContent() {
 
                   <div className="flex items-center justify-between md:justify-end gap-5 shrink-0">
                     <div className="text-left md:text-right">
-                      <div className="text-2xl font-bold font-mono tabular-nums text-vscode-highlight">
+                      <div className="text-2xl font-bold font-mono tabular-nums text-vscode-heading">
                         {cv.match_count}
                         <span className="text-sm font-normal text-vscode-comment">
                           /{selectedSkillIds.length}

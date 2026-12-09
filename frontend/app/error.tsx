@@ -22,7 +22,7 @@ export default function Error({
 
       <div className="space-y-2">
         <p className="text-xs font-mono text-vscode-comment">{"// runtime_error"}</p>
-        <h1 className="text-2xl font-bold text-vscode-text">Something went wrong</h1>
+        <h1 className="text-2xl font-bold text-vscode-heading">Something went wrong</h1>
         <p className="text-sm text-vscode-comment leading-relaxed">
           An unexpected error occurred while loading this view. You can retry the request without
           leaving the page.

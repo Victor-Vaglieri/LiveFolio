@@ -29,13 +29,17 @@ export default function ActivityBar() {
               title={item.label}
               aria-label={item.label}
               aria-current={isActive ? "page" : undefined}
-              className={`w-11 h-11 flex items-center justify-center border-l-2 transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-vscode-highlight ${
+              className={`relative w-full h-11 flex items-center justify-center border-l-2 transition-all duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-vscode-highlight ${
                 isActive
-                  ? "border-vscode-highlight text-vscode-text bg-vscode-bg/60"
-                  : "border-transparent text-vscode-comment hover:text-vscode-text hover:bg-vscode-hover/60"
+                  ? "border-vscode-highlight text-vscode-heading bg-vscode-highlight/[0.12]"
+                  : "border-transparent text-vscode-comment hover:text-vscode-heading hover:bg-vscode-hover/65"
               }`}
             >
-              <Icon size={20} aria-hidden="true" />
+              <Icon
+                size={20}
+                className={isActive ? "text-sky-300" : "transition-colors"}
+                aria-hidden="true"
+              />
             </Link>
           );
         })}

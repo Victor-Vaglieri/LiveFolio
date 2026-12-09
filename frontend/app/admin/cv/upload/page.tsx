@@ -119,7 +119,7 @@ function CVUploadContent() {
     <div className="max-w-4xl mx-auto py-4 sm:py-6 space-y-6 animate-fade-up">
       <header className="border-b border-vscode-border pb-5">
         <p className="text-xs font-mono text-vscode-comment">{"// admin/cv/upload"}</p>
-        <h1 className="text-3xl font-bold tracking-tight text-vscode-text mt-1">
+        <h1 className="text-3xl font-bold tracking-tight text-vscode-heading mt-1">
           Upload de Currículo
         </h1>
         <p className="text-sm text-vscode-comment mt-1">
@@ -150,7 +150,7 @@ function CVUploadContent() {
       {!uploadResult ? (
         <form
           onSubmit={handleUpload}
-          className="space-y-6 bg-vscode-sidebar/80 p-5 sm:p-6 rounded-lg border border-vscode-border"
+          className="surface-card space-y-6 p-5 sm:p-6 rounded-lg"
         >
           <div className="space-y-1.5">
             <label htmlFor="cv-title-input" className="block text-sm font-medium text-vscode-text">
@@ -206,15 +206,15 @@ function CVUploadContent() {
               <Check size={20} aria-hidden="true" />
             </div>
             <div>
-              <h2 className="text-lg font-semibold text-vscode-text">Upload concluído!</h2>
+              <h2 className="text-lg font-semibold text-vscode-heading">Upload concluído!</h2>
               <p className="text-sm text-vscode-comment">
                 O sistema analisou o currículo e selecionou as tags identificadas abaixo.
               </p>
             </div>
           </div>
 
-          <div className="space-y-3 bg-vscode-sidebar/80 p-5 rounded-lg border border-vscode-border">
-            <h3 className="text-sm font-semibold text-vscode-text">Revisar Tags</h3>
+          <div className="surface-card space-y-3 p-5 rounded-lg">
+            <h3 className="text-sm font-semibold text-vscode-heading">Revisar Tags</h3>
             <div className="flex flex-wrap gap-2">
               {allSkills.map((skill) => {
                 const isSelected = selectedSkills.includes(skill.id);
