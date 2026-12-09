@@ -1,26 +1,28 @@
-import { GitBranch, Radio, Github } from "lucide-react";
+import { GitBranch, Github } from "lucide-react";
 
 const GITHUB_USERNAME = process.env.GITHUB_USERNAME || "Victor-Vaglieri";
 
 export default function StatusBar() {
   return (
-    <footer className="h-6 bg-vscode-statusBar border-t border-vscode-border text-[12px] flex items-center px-3 justify-between text-vscode-comment shrink-0">
-      <div className="flex items-center gap-4 h-full">
-        <div className="flex items-center gap-1 hover:bg-vscode-highlight/10 px-2 h-full cursor-pointer transition-colors">
-          <GitBranch size={14} />
-          <span>main*</span>
+    <footer className="h-7 bg-vscode-statusBar border-t border-vscode-border text-xs font-mono flex items-center px-3 justify-between gap-3 text-vscode-comment shrink-0">
+      <div className="flex items-center gap-4 min-w-0">
+        <div className="hidden sm:flex items-center gap-1.5 shrink-0">
+          <GitBranch size={13} aria-hidden="true" />
+          <span>main</span>
         </div>
-        <div className="flex items-center gap-1 hover:bg-vscode-highlight/10 px-2 h-full cursor-pointer transition-colors">
-          <Radio size={14} className="text-vscode-success animate-pulse" />
-          <span>Live Ingestion Active</span>
+        <div className="flex items-center gap-2 min-w-0">
+          <span
+            className="w-2 h-2 rounded-full bg-vscode-success animate-status-pulse shrink-0"
+            aria-hidden="true"
+          />
+          <span className="truncate">Event Telemetry</span>
         </div>
       </div>
 
-      <div className="flex items-center gap-4 h-full">
-        <div className="flex items-center gap-1 hover:bg-vscode-highlight/10 px-2 h-full cursor-pointer transition-colors">
-          <Github size={14} />
-          <span>{GITHUB_USERNAME} Connected</span>
-        </div>
+      <div className="flex items-center gap-1.5 shrink-0">
+        <Github size={13} aria-hidden="true" />
+        <span className="hidden sm:inline">{GITHUB_USERNAME}</span>
+        <span className="sm:hidden">GitHub</span>
       </div>
     </footer>
   );

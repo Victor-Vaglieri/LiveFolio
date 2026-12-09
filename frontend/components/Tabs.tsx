@@ -1,37 +1,45 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { X, FileCode, FileText, Target } from "lucide-react";
+import { FileCode, FileText, Target, BarChart3, Terminal } from "lucide-react";
 import Link from "next/link";
 
 export default function Tabs() {
   const pathname = usePathname();
 
   const files = [
-    { name: "about.md", icon: <FileText size={14} className="text-vscode-icon-md" />, href: "/" },
-    { name: "projects.md", icon: <FileCode size={14} className="text-vscode-icon-code" />, href: "/projects" },
-    { name: "stats.json", icon: <FileCode size={14} className="text-vscode-icon-json" />, href: "/stats" },
-    { name: "activity.log", icon: <FileCode size={14} className="text-vscode-icon-log" />, href: "/activity" },
-    { name: "goals.md", icon: <Target size={14} className="text-vscode-icon-goal" />, href: "/goals" },
+    { name: "about.md", icon: FileText, iconColor: "text-vscode-icon-md", href: "/" },
+    { name: "projects.md", icon: FileCode, iconColor: "text-vscode-icon-code", href: "/projects" },
+    { name: "stats.json", icon: BarChart3, iconColor: "text-vscode-icon-json", href: "/stats" },
+    { name: "activity.log", icon: Terminal, iconColor: "text-vscode-icon-log", href: "/activity" },
+    { name: "goals.md", icon: Target, iconColor: "text-vscode-icon-goal", href: "/goals" },
   ];
 
   return (
-    <div className="h-9 bg-vscode-tab flex border-b border-vscode-border shrink-0">
-      {files.map((file, idx) => (
-        <Link 
-          key={idx} 
-          href={file.href}
-          className={`flex items-center px-4 border-r border-vscode-border text-[13px] gap-2 cursor-pointer transition-all ${
-            pathname === file.href 
-              ? 'bg-vscode-bg border-t-2 border-vscode-highlight text-vscode-text' 
-              : 'text-vscode-text/50 hover:bg-vscode-bg/50'
-          }`}
-        >
-          {file.icon}
-          <span>{file.name}</span>
-          <X size={14} className="hover:bg-vscode-border/50 rounded ml-2 p-0.5" />
-        </Link>
-      ))}
-    </div>
+    <nav
+      aria-label="Open tabs"
+      className="h-10 bg-vscode-tab flex items-stretch border-b border-vscode-border shrink-0 overflow-x-auto whitespace-nowrap scrollbar-none"
+    >
+      {files.map((file) => {
+        const Icon = file.icon;
+        const isActive = pathname === file.href;
+
+        return (
+          <Link
+            key={file.href}
+            href={file.href}
+            aria-current={isActive ? "page" : undefined}
+            className={`shrink-0 flex items-center px-3.5 sm:px-4 border-r border-r-vscode-border border-t-2 text-xs sm:text-[13px] font-mono gap-2 transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-vscode-highlight ${
+              isActive
+                ? "bg-vscode-bg border-t-vscode-highlight text-vscode-text font-medium"
+                : "border-t-transparent text-vscode-comment hover:text-vscode-text hover:bg-vscode-hover/50"
+            }`}
+          >
+            <Icon size={14} className={file.iconColor} aria-hidden="true" />
+            <span>{file.name}</span>
+          </Link>
+        );
+      })}
+    </nav>
   );
 }

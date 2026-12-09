@@ -1,25 +1,45 @@
-import { Files, GitBranch, LayoutDashboard, Settings, FolderKanban, Target } from "lucide-react";
+"use client";
+
+import { Files, GitBranch, LayoutDashboard, FolderKanban, Target } from "lucide-react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 
 export default function ActivityBar() {
+  const pathname = usePathname();
+
   const items = [
-    { icon: <Files size={24} />, label: "Explorer (About)", href: "/" },
-    { icon: <FolderKanban size={24} />, label: "Projects", href: "/projects" },
-    { icon: <GitBranch size={24} />, label: "Source Control (Activity)", href: "/activity" },
-    { icon: <LayoutDashboard size={24} />, label: "Stats", href: "/stats" },
-    { icon: <Target size={24} />, label: "Goals", href: "/goals" },
+    { icon: Files, label: "About", href: "/" },
+    { icon: FolderKanban, label: "Projects", href: "/projects" },
+    { icon: LayoutDashboard, label: "Stats", href: "/stats" },
+    { icon: GitBranch, label: "Activity", href: "/activity" },
+    { icon: Target, label: "Goals", href: "/goals" },
   ];
 
   return (
-    <aside className="w-12 bg-vscode-activityBar flex flex-col items-center py-4 gap-6 text-vscode-text/60">
-      {items.map((item, idx) => (
-        <Link key={idx} href={item.href} title={item.label} className="hover:text-vscode-text cursor-pointer transition-colors">
-          {item.icon}
-        </Link>
-      ))}
-      <div className="mt-auto flex flex-col items-center gap-6">
-        <Settings size={24} className="hover:text-vscode-text cursor-pointer transition-colors" />
-      </div>
+    <aside className="hidden md:flex w-12 shrink-0 bg-vscode-activityBar border-r border-vscode-border flex-col items-center py-2">
+      <nav aria-label="Primary sections" className="flex flex-col items-center gap-1 w-full">
+        {items.map((item) => {
+          const Icon = item.icon;
+          const isActive = pathname === item.href;
+
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              title={item.label}
+              aria-label={item.label}
+              aria-current={isActive ? "page" : undefined}
+              className={`w-11 h-11 flex items-center justify-center border-l-2 transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-vscode-highlight ${
+                isActive
+                  ? "border-vscode-highlight text-vscode-text bg-vscode-bg/60"
+                  : "border-transparent text-vscode-comment hover:text-vscode-text hover:bg-vscode-hover/60"
+              }`}
+            >
+              <Icon size={20} aria-hidden="true" />
+            </Link>
+          );
+        })}
+      </nav>
     </aside>
   );
 }

@@ -22,10 +22,10 @@ const ibmPlexMono = IBM_Plex_Mono({
 const GITHUB_USERNAME = process.env.GITHUB_USERNAME;
 
 export const metadata: Metadata = {
-  title: `${GITHUB_USERNAME || 'Victor Vaglieri'} | LiveFolio`,
-  description: "Real-time VS Code style activity portfolio",
+  title: `${GITHUB_USERNAME || "Victor Vaglieri"} | LiveFolio`,
+  description: "Event-driven software engineering portfolio and real-time GitHub activity telemetry",
   icons: {
-    icon: '/image.ico',
+    icon: "/image.ico",
   },
 };
 
@@ -36,14 +36,24 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className={`${ibmPlexSans.variable} ${ibmPlexMono.variable}`}>
-      <body className="antialiased font-sans bg-vscode-bg text-vscode-text h-screen flex flex-col">
-        <div className="flex flex-1 overflow-hidden">
+      <body className="antialiased font-sans bg-vscode-bg text-vscode-text h-dvh flex flex-col">
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-3 focus:py-2 focus:rounded-md focus:bg-vscode-highlight focus:text-vscode-bg focus:font-semibold focus:text-sm focus-ring"
+        >
+          Skip to main content
+        </a>
+        <div className="flex flex-1 min-h-0 overflow-hidden">
           <ActivityBar />
           <div className="flex-1 flex flex-col min-w-0">
             <Tabs />
-            <div className="flex-1 overflow-auto bg-vscode-bg p-4">
+            <main
+              id="main-content"
+              tabIndex={-1}
+              className="flex-1 overflow-auto bg-vscode-bg px-4 py-4 sm:px-6 focus:outline-none"
+            >
               {children}
-            </div>
+            </main>
           </div>
         </div>
         <StatusBar />
