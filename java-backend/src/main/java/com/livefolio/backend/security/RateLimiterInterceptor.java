@@ -2,21 +2,39 @@ package com.livefolio.backend.security;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.HandlerInterceptor;
 
-import java.util.concurrent.TimeUnit;
+import java.util.List;
 
 /**
- * Interceptor para limitar requisições usando Redis.
+ * Interceptor para limitar requisições usando script Lua atômico no Redis (com fail-open).
  */
 @Component
 public class RateLimiterInterceptor implements HandlerInterceptor {
 
-    private final StringRedisTemplate redisTemplate;
+    private static final Logger log = LoggerFactory.getLogger(RateLimiterInterceptor.class);
     private static final int LIMIT = 60;
-    private static final int WINDOW_SECONDS = 60;
+    private static final String WINDOW_SECONDS = "60";
+    private static final DefaultRedisScript<Long> RATE_LIMIT_SCRIPT;
+
+    static {
+        RATE_LIMIT_SCRIPT = new DefaultRedisScript<>();
+        RATE_LIMIT_SCRIPT.setScriptText(
+                "local current = redis.call('INCR', KEYS[1])\n" +
+                "if current == 1 or redis.call('TTL', KEYS[1]) < 0 then\n" +
+                "    redis.call('EXPIRE', KEYS[1], tonumber(ARGV[1]))\n" +
+                "end\n" +
+                "return current"
+        );
+        RATE_LIMIT_SCRIPT.setResultType(Long.class);
+    }
+
+    private final StringRedisTemplate redisTemplate;
 
     public RateLimiterInterceptor(StringRedisTemplate redisTemplate) {
         this.redisTemplate = redisTemplate;
@@ -24,24 +42,20 @@ public class RateLimiterInterceptor implements HandlerInterceptor {
 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws Exception {
-        // TODO: Usa o IP como chave. Em produção pode ser um token ou o IP fornecido pelo proxy
         String ip = request.getRemoteAddr();
         String key = "rate_limit:" + ip;
 
-        String currentVal = redisTemplate.opsForValue().get(key);
-
-        if (currentVal != null && Integer.parseInt(currentVal) >= LIMIT) {
-            response.setStatus(429);
-            response.getWriter().write("Rate limit exceeded");
-            return false;
+        try {
+            Long count = redisTemplate.execute(RATE_LIMIT_SCRIPT, List.of(key), WINDOW_SECONDS);
+            if (count != null && count > LIMIT) {
+                response.setStatus(429);
+                response.getWriter().write("Rate limit exceeded");
+                return false;
+            }
+        } catch (Exception e) {
+            log.warn("Rate limiter failed open for ip={} ({})", ip, e.getClass().getSimpleName());
         }
 
-        if (currentVal == null) {
-            redisTemplate.opsForValue().set(key, "1", WINDOW_SECONDS, TimeUnit.SECONDS);
-        } else {
-            redisTemplate.opsForValue().increment(key);
-        }
-
-        return true; 
+        return true;
     }
 }

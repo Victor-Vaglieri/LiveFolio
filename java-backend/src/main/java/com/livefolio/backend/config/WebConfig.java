@@ -16,7 +16,6 @@ public class WebConfig implements WebMvcConfigurer {
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
-        // Aplica o rate limiter apenas na rota do webhook
-        registry.addInterceptor(rateLimiterInterceptor).addPathPatterns("/webhook");
+        registry.addInterceptor(rateLimiterInterceptor).addPathPatterns("/webhook", "/admin/sync");
     }
 }
