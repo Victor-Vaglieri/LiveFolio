@@ -1,0 +1,34 @@
+name: Sync GitHub Events
+
+on:
+  schedule:
+    - cron: '0 */4 * * *'
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger backend GitHub sync
+        env:
+          BACKEND_URL: ${{ secrets.LIVEFOLIO_BACKEND_URL }}
+          ADMIN_SECRET: ${{ secrets.ADMIN_SECRET }}
+        run: |
+          if [ -z "$BACKEND_URL" ] || [ -z "$ADMIN_SECRET" ]; then
+            echo "Missing required secrets: LIVEFOLIO_BACKEND_URL or ADMIN_SECRET" >&2
+            exit 1
+          fi
+          curl -fsS \
+            --retry 3 \
+            --retry-delay 15 \
+            --retry-all-errors \
+            --connect-timeout 15 \
+            --max-time 90 \
+            -X POST \
+            -H "Authorization: Bearer ${ADMIN_SECRET}" \
+            -H "Content-Type: application/json" \
+            "${BACKEND_URL%/}/admin/sync"
+          echo ""

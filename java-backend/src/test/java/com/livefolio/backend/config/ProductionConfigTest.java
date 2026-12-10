@@ -23,6 +23,7 @@ class ProductionConfigTest {
     private static final Path DOCKERFILE = Path.of("Dockerfile");
     private static final Path DOCKERIGNORE = Path.of(".dockerignore");
     private static final Path DOCKER_COMPOSE = Path.of("../docker-compose.yml");
+    private static final Path SYNC_GITHUB_WORKFLOW = Path.of("../.github/workflows/sync-github.yml");
 
     private static final Pattern NUMERIC_OR_PLACEHOLDER_DEFAULT = Pattern.compile("^(?:\\$\\{[^:}]+:(\\d+)}|(\\d+))$");
     private static final Pattern FROM_INSTRUCTION = Pattern.compile("(?i)^FROM\\s+(.+)$");
@@ -194,6 +195,72 @@ class ProductionConfigTest {
 
         assertFalse(hasAppBindMount,
                 "java-backend service in docker-compose.yml must not mount ./java-backend:/app over /app/app.jar");
+    }
+
+    @Test
+    @DisplayName("application.properties should configure Stage 2 forwarded headers, Redis stream, and startup sync")
+    void applicationPropertiesShouldContainStage2ReliabilityConfig() throws IOException {
+        assertTrue(Files.exists(APPLICATION_PROPERTIES), "application.properties must exist");
+        List<PropertyEntry> entries = readActiveProperties(APPLICATION_PROPERTIES);
+
+        List<String> forwardHeaders = valuesForKey(entries, "server.forward-headers-strategy");
+        assertEquals(1, forwardHeaders.size(), "server.forward-headers-strategy must be defined once");
+        assertEquals("framework", forwardHeaders.get(0),
+                "server.forward-headers-strategy must be set to framework for reverse proxy IP resolution");
+
+        List<String> pollTimeouts = valuesForKey(entries, "livefolio.redis.stream.poll-timeout-ms");
+        assertEquals(1, pollTimeouts.size(), "livefolio.redis.stream.poll-timeout-ms must be defined once");
+        assertEquals("${REDIS_STREAM_POLL_TIMEOUT_MS:10000}", pollTimeouts.get(0),
+                "livefolio.redis.stream.poll-timeout-ms must be ${REDIS_STREAM_POLL_TIMEOUT_MS:10000}");
+        Integer pollTimeoutDefault = extractNumericDefault(pollTimeouts.get(0));
+        assertNotNull(pollTimeoutDefault, "livefolio.redis.stream.poll-timeout-ms must have a numeric default");
+        assertTrue(pollTimeoutDefault >= 5000,
+                "livefolio.redis.stream.poll-timeout-ms default must be >= 5000, found: " + pollTimeoutDefault);
+
+        List<String> streamGroups = valuesForKey(entries, "livefolio.redis.stream.group");
+        assertEquals(1, streamGroups.size(), "livefolio.redis.stream.group must be defined once");
+        assertFalse(streamGroups.get(0).isBlank(), "livefolio.redis.stream.group must not be blank");
+
+        List<String> streamMaxLens = valuesForKey(entries, "livefolio.redis.stream.max-len");
+        assertEquals(1, streamMaxLens.size(), "livefolio.redis.stream.max-len must be defined once");
+        Integer maxLenDefault = extractNumericDefault(streamMaxLens.get(0));
+        assertNotNull(maxLenDefault,
+                "livefolio.redis.stream.max-len must define a numeric value or placeholder default");
+        assertTrue(maxLenDefault > 0, "livefolio.redis.stream.max-len default must be > 0, found: " + maxLenDefault);
+
+        List<String> syncOnStartup = valuesForKey(entries, "livefolio.sync.on-startup");
+        assertEquals(1, syncOnStartup.size(), "livefolio.sync.on-startup must be defined once");
+        assertEquals("${GITHUB_SYNC_ON_STARTUP:true}", syncOnStartup.get(0),
+                "livefolio.sync.on-startup must be ${GITHUB_SYNC_ON_STARTUP:true}");
+    }
+
+    @Test
+    @DisplayName(".github/workflows/sync-github.yml should schedule and allow manual /admin/sync calls with retries")
+    void syncGithubWorkflowShouldBeConfiguredForScheduledAndManualSync() throws IOException {
+        assertTrue(Files.exists(SYNC_GITHUB_WORKFLOW), ".github/workflows/sync-github.yml must exist");
+
+        String activeYaml = Files.readAllLines(SYNC_GITHUB_WORKFLOW, StandardCharsets.UTF_8).stream()
+                .map(ProductionConfigTest::stripYamlInlineComment)
+                .filter(line -> !line.isBlank())
+                .reduce((a, b) -> a + "\n" + b)
+                .orElse("");
+
+        assertTrue(Pattern.compile("(?m)^\\s*schedule:\\s*$").matcher(activeYaml).find(),
+                "sync-github.yml must configure a schedule trigger");
+        assertTrue(Pattern.compile("(?m)^\\s*-\\s*cron:\\s*['\"]?[^'\"\\r\\n]+['\"]?\\s*$").matcher(activeYaml).find(),
+                "sync-github.yml must define a cron expression under schedule");
+        assertTrue(Pattern.compile("(?m)^\\s*workflow_dispatch:\\s*(?:\\{\\s*\\})?\\s*$").matcher(activeYaml).find(),
+                "sync-github.yml must allow manual execution via workflow_dispatch");
+        assertTrue(activeYaml.contains("/admin/sync"),
+                "sync-github.yml must call the /admin/sync endpoint");
+        assertTrue(Pattern.compile("(?i)Authorization:\\s*Bearer\\b").matcher(activeYaml).find(),
+                "sync-github.yml must authenticate using Authorization: Bearer");
+        assertTrue(activeYaml.contains("secrets."),
+                "sync-github.yml must source credentials from GitHub Actions secrets.");
+        assertTrue(activeYaml.contains("--retry"),
+                "sync-github.yml curl command must configure --retry");
+        assertTrue(activeYaml.contains("--max-time"),
+                "sync-github.yml curl command must configure --max-time");
     }
 
     private static List<PropertyEntry> readActiveProperties(Path path) throws IOException {

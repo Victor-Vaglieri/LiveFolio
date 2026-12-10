@@ -5,6 +5,7 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 
 /**
  * Entidade que mapeia a tabela github_events no banco de dados.
@@ -33,7 +34,7 @@ public class GithubEvent {
     @Column(columnDefinition = "jsonb", nullable = false)
     private String payload;
 
-    @Column(name = "created_at", insertable = false, updatable = false)
+    @Column(name = "created_at")
     private LocalDateTime createdAt;
 
     public GithubEvent() {
@@ -45,6 +46,28 @@ public class GithubEvent {
         this.author = author;
         this.branch = branch;
         this.payload = payload;
+    }
+
+    public GithubEvent(
+            String eventType,
+            String repo,
+            String author,
+            String branch,
+            String payload,
+            LocalDateTime createdAt) {
+        this.eventType = eventType;
+        this.repo = repo;
+        this.author = author;
+        this.branch = branch;
+        this.payload = payload;
+        this.createdAt = createdAt;
+    }
+
+    @PrePersist
+    protected void onCreate() {
+        if (this.createdAt == null) {
+            this.createdAt = LocalDateTime.now(ZoneOffset.UTC);
+        }
     }
 
     public Long getId() { return id; }
