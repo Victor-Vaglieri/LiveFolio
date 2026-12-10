@@ -30,6 +30,12 @@ public class GitHubWebhookController {
     private final StringRedisTemplate redisTemplate;
     private final String secret;
 
+    @Value("${livefolio.redis.stream.key:github_events_stream}")
+    private String streamKey = "github_events_stream";
+
+    @Value("${livefolio.redis.stream.max-len:1000}")
+    private long streamMaxLen = 1000L;
+
     public GitHubWebhookController(
             StringRedisTemplate redisTemplate,
             @Value("${GITHUB_WEBHOOK_SECRET:}") String secret) {
@@ -41,33 +47,46 @@ public class GitHubWebhookController {
     public ResponseEntity<Map<String, String>> handleWebhook(
             @RequestHeader(value = "X-Hub-Signature-256", required = false) String signature,
             @RequestHeader(value = "X-GitHub-Event", defaultValue = "unknown") String eventType,
+            @RequestHeader(value = "X-GitHub-Delivery", required = false) String deliveryId,
             @RequestBody String payload) {
 
-        // Validação de assinatura
         if (!validateSignature(payload, signature)) {
-            Map<String, String> response = new HashMap<>();
-            response.put("error", "Invalid signature");
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(response);
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(Map.of("error", "Invalid signature"));
+        }
+
+        if ("ping".equals(eventType)) {
+            return ResponseEntity.ok(Map.of("status", "Pong"));
+        }
+
+        if (!"push".equals(eventType)) {
+            return ResponseEntity.accepted().body(Map.of("status", "Event ignored"));
         }
 
         try {
             Map<String, String> eventData = new HashMap<>();
             eventData.put("payload", payload);
             eventData.put("received_at", Instant.now().toString());
-            eventData.put("event_type", eventType);
+            eventData.put("event_type", "push");
+            eventData.put("delivery_id", deliveryId != null ? deliveryId : "");
 
             MapRecord<String, String, String> record = StreamRecords.newRecord()
-                    .in("github_events_stream")
+                    .in(streamKey)
                     .ofStrings(eventData);
 
             redisTemplate.opsForStream().add(record);
 
-            Map<String, String> response = new HashMap<>();
-            response.put("status", "Event received and pushed to stream");
-            return ResponseEntity.accepted().body(response);
+            try {
+                redisTemplate.opsForStream().trim(streamKey, streamMaxLen, true);
+            } catch (Exception trimEx) {
+                log.warn("Failed to trim Redis stream {} ({})", streamKey, trimEx.getClass().getSimpleName());
+            }
+
+            return ResponseEntity.accepted()
+                    .body(Map.of("status", "Event received and pushed to stream"));
 
         } catch (Exception e) {
-            log.error("Failed to enqueue GitHub webhook event", e);
+            log.error("Failed to enqueue GitHub webhook event ({})", e.getClass().getSimpleName());
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(Map.of("error", "Internal server error"));
         }
@@ -94,7 +113,7 @@ public class GitHubWebhookController {
                     expectedSignature.getBytes(StandardCharsets.UTF_8),
                     signature.getBytes(StandardCharsets.UTF_8));
         } catch (Exception e) {
-            log.error("Failed to validate GitHub webhook signature", e);
+            log.error("Failed to validate GitHub webhook signature ({})", e.getClass().getSimpleName());
             return false;
         }
     }
