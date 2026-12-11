@@ -1,20 +1,38 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
+import { isAdminRequestAuthorized } from '@/lib/adminAuth';
 
 export async function POST(req: Request) {
   try {
-    const { skillIds, secret } = await req.json();
-
-    const adminSecret = process.env.ADMIN_SECRET;
-    if (!adminSecret || secret !== adminSecret) {
+    if (!isAdminRequestAuthorized(req)) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    if (!Array.isArray(skillIds) || skillIds.length === 0) {
-      return NextResponse.json({ error: 'Forneça um array de skillIds' }, { status: 400 });
+    let body: unknown;
+    try {
+      body = await req.json();
+    } catch {
+      return NextResponse.json({ error: 'Invalid request body' }, { status: 400 });
     }
 
-    const result = await db.query(`
+    const skillIds =
+      body && typeof body === 'object' && 'skillIds' in body
+        ? (body as { skillIds?: unknown }).skillIds
+        : undefined;
+
+    if (
+      !Array.isArray(skillIds) ||
+      skillIds.length === 0 ||
+      !skillIds.every((id) => typeof id === 'string' && id.trim().length > 0)
+    ) {
+      return NextResponse.json(
+        { error: 'Forneça um array válido de skillIds' },
+        { status: 400 }
+      );
+    }
+
+    const result = await db.query(
+      `
       SELECT 
         d.id, 
         d.title, 
@@ -28,11 +46,19 @@ export async function POST(req: Request) {
       GROUP BY d.id
       ORDER BY match_count DESC
       LIMIT 5
-    `, [skillIds]);
+    `,
+      [skillIds]
+    );
 
     return NextResponse.json(result.rows);
-  } catch (error: any) {
-    console.error('[CV MATCH ERROR]', error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (err: unknown) {
+    console.error(
+      '[CV MATCH ERROR]',
+      err instanceof Error ? err.name : 'UnknownError'
+    );
+    return NextResponse.json(
+      { error: 'Internal server error' },
+      { status: 500 }
+    );
   }
 }

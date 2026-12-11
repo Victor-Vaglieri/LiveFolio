@@ -1,53 +1,43 @@
-import { ShieldCheck, Upload, LayoutList, Target, BookOpen, ArrowRight } from "lucide-react";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { Upload, LayoutList, Target, BookOpen, ArrowRight } from "lucide-react";
 import Link from "next/link";
+import { ADMIN_SESSION_COOKIE, verifySessionToken } from "@/lib/adminAuth";
 
 export const dynamic = "force-dynamic";
 
-export default function CVAdminHub({
-  searchParams,
-}: {
-  searchParams: { secret?: string };
-}) {
-  const secret = process.env.ADMIN_SECRET;
+export default function CVAdminHub() {
+  const cookieStore = cookies();
+  const token = cookieStore.get(ADMIN_SESSION_COOKIE)?.value;
 
-  if (!secret || searchParams.secret !== secret) {
-    return (
-      <div className="flex items-center justify-center py-24 px-4">
-        <div className="text-center space-y-3">
-          <ShieldCheck className="w-12 h-12 mx-auto text-red-400" aria-hidden="true" />
-          <h1 className="text-2xl font-bold text-red-400">Acesso Negado</h1>
-          <p className="text-sm text-vscode-comment">Chave de acesso inválida ou não informada.</p>
-        </div>
-      </div>
-    );
+  if (!verifySessionToken(token, process.env.ADMIN_SECRET)) {
+    redirect("/admin/login?next=/admin/cv");
   }
-
-  const encodedSecret = encodeURIComponent(secret);
 
   const menuItems = [
     {
       title: "Upload de CV",
       description: "Adicione novos PDFs e faça a extração automática de tecnologias.",
       icon: Upload,
-      href: `/admin/cv/upload?secret=${encodedSecret}`,
+      href: "/admin/cv/upload",
     },
     {
       title: "Gerenciar Base",
       description: "Visualize currículos salvos, edite tags manuais ou exclua variações.",
       icon: LayoutList,
-      href: `/admin/cv/manage?secret=${encodedSecret}`,
+      href: "/admin/cv/manage",
     },
     {
       title: "Match de Vagas",
       description: "Compare requisitos de uma vaga com sua base para encontrar o melhor currículo.",
       icon: Target,
-      href: `/admin/cv/match?secret=${encodedSecret}`,
+      href: "/admin/cv/match",
     },
     {
       title: "Dicionário de Skills",
       description: "Gerencie as palavras-chave que o sistema busca automaticamente nos PDFs.",
       icon: BookOpen,
-      href: `/admin/cv/skills?secret=${encodedSecret}`,
+      href: "/admin/cv/skills",
     },
   ];
 

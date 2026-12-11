@@ -1,13 +1,10 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
+import { isAdminRequestAuthorized } from '@/lib/adminAuth';
 
 export async function GET(req: Request) {
   try {
-    const { searchParams } = new URL(req.url);
-    const secret = searchParams.get('secret');
-
-    const adminSecret = process.env.ADMIN_SECRET;
-    if (!adminSecret || secret !== adminSecret) {
+    if (!isAdminRequestAuthorized(req)) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
@@ -26,7 +23,14 @@ export async function GET(req: Request) {
     `);
 
     return NextResponse.json(result.rows);
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (err: unknown) {
+    console.error(
+      '[CV LIST ERROR]',
+      err instanceof Error ? err.name : 'UnknownError'
+    );
+    return NextResponse.json(
+      { error: 'Internal server error' },
+      { status: 500 }
+    );
   }
 }

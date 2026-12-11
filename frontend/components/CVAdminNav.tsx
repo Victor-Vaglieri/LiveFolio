@@ -1,14 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { Home, Upload, LayoutList, Target, BookOpen, ArrowLeft } from "lucide-react";
+import AdminLogoutButton from "@/components/AdminLogoutButton";
 
 export default function CVAdminNav() {
   const pathname = usePathname();
-  const searchParams = useSearchParams();
-  const secret = searchParams.get("secret");
-  const secretQuery = secret ? `?secret=${encodeURIComponent(secret)}` : "";
 
   const links = [
     { name: "Início", href: "/admin/cv", icon: Home },
@@ -25,7 +23,7 @@ export default function CVAdminNav() {
     >
       <div className="flex items-center gap-3 shrink-0">
         <Link
-          href={`/admin/tracking${secretQuery}`}
+          href="/admin/tracking"
           className="inline-flex items-center justify-center w-9 h-9 rounded-md text-vscode-comment hover:text-vscode-text hover:bg-vscode-hover transition-colors duration-150 focus-ring"
           title="Voltar ao Painel Geral"
           aria-label="Voltar ao Painel Geral"
@@ -45,7 +43,7 @@ export default function CVAdminNav() {
           return (
             <Link
               key={link.href}
-              href={`${link.href}${secretQuery}`}
+              href={link.href}
               aria-current={isActive ? "page" : undefined}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs sm:text-sm font-medium border transition-colors duration-150 focus-ring shrink-0 ${
                 isActive
@@ -58,6 +56,7 @@ export default function CVAdminNav() {
             </Link>
           );
         })}
+        <AdminLogoutButton />
       </div>
     </nav>
   );

@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useEffect, useCallback, Suspense } from "react";
-import { useSearchParams } from "next/navigation";
+import { useState, useEffect, useCallback } from "react";
+import { useRouter } from "next/navigation";
 import { Trophy, Eye, AlertCircle, Loader2, CheckCircle2 } from "lucide-react";
 
 interface MatchResult {
@@ -18,9 +18,8 @@ interface Skill {
   search_terms: string[];
 }
 
-function CVMatchContent() {
-  const searchParams = useSearchParams();
-  const secret = searchParams.get("secret");
+export default function CVMatch() {
+  const router = useRouter();
 
   const [allSkills, setAllSkills] = useState<Skill[]>([]);
   const [selectedSkillIds, setSelectedSkillIds] = useState<string[]>([]);
@@ -32,9 +31,12 @@ function CVMatchContent() {
   const [extractNotice, setExtractNotice] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!secret) return;
-    fetch(`/api/skills?secret=${encodeURIComponent(secret)}`)
+    fetch("/api/skills")
       .then((res) => {
+        if (res.status === 401) {
+          router.replace("/admin/login?next=/admin/cv/match");
+          return null;
+        }
         if (!res.ok) throw new Error("Falha ao carregar dicionário de skills.");
         return res.json();
       })
@@ -44,7 +46,7 @@ function CVMatchContent() {
       .catch(() => {
         setError("Não foi possível carregar as skills cadastradas.");
       });
-  }, [secret]);
+  }, [router]);
 
   const handleMatch = useCallback(
     async (skillIds: string[]) => {
@@ -62,8 +64,12 @@ function CVMatchContent() {
         const resposta = await fetch("/api/cv/match", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ skillIds, secret }),
+          body: JSON.stringify({ skillIds }),
         });
+        if (resposta.status === 401) {
+          router.replace("/admin/login?next=/admin/cv/match");
+          return;
+        }
         if (!resposta.ok) {
           setError("Não foi possível processar o match de currículos.");
           return;
@@ -76,7 +82,7 @@ function CVMatchContent() {
         setIsLoading(false);
       }
     },
-    [secret]
+    [router]
   );
 
   useEffect(() => {
@@ -103,16 +109,6 @@ function CVMatchContent() {
         : "Nenhuma skill do dicionário foi encontrada nesse texto."
     );
   };
-
-  if (!secret) {
-    return (
-      <div className="py-24 px-4 text-center space-y-3">
-        <AlertCircle className="w-12 h-12 mx-auto text-red-400" aria-hidden="true" />
-        <h1 className="text-2xl font-bold text-red-400">Acesso Negado</h1>
-        <p className="text-sm text-vscode-comment">Chave de acesso inválida ou não informada.</p>
-      </div>
-    );
-  }
 
   return (
     <div className="max-w-6xl mx-auto py-4 sm:py-6 space-y-6 animate-fade-up">
@@ -280,7 +276,7 @@ function CVMatchContent() {
                     </div>
 
                     <a
-                      href={`/api/cv/${cv.id}/download?secret=${encodeURIComponent(secret)}`}
+                      href={`/api/cv/${cv.id}/download`}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex items-center justify-center w-11 h-11 bg-vscode-bg hover:bg-vscode-highlight hover:text-vscode-bg rounded-md transition-colors duration-150 border border-vscode-border focus-ring"
@@ -297,13 +293,5 @@ function CVMatchContent() {
         </section>
       )}
     </div>
-  );
-}
-
-export default function CVMatch() {
-  return (
-    <Suspense fallback={<div className="py-12 text-center text-sm text-vscode-comment">Carregando...</div>}>
-      <CVMatchContent />
-    </Suspense>
   );
 }

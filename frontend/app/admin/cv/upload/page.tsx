@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useEffect, Suspense } from "react";
-import { useSearchParams } from "next/navigation";
+import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { Upload, Check, AlertCircle, CheckCircle2, Plus, X, Loader2 } from "lucide-react";
 
 type Feedback = {
@@ -9,9 +9,8 @@ type Feedback = {
   message: string;
 } | null;
 
-function CVUploadContent() {
-  const searchParams = useSearchParams();
-  const secret = searchParams.get("secret");
+export default function CVUpload() {
+  const router = useRouter();
 
   const [title, setTitle] = useState("");
   const [file, setFile] = useState<File | null>(null);
@@ -27,9 +26,12 @@ function CVUploadContent() {
   const [isSyncing, setIsSyncing] = useState(false);
 
   useEffect(() => {
-    if (!secret) return;
-    fetch(`/api/skills?secret=${encodeURIComponent(secret)}`)
+    fetch("/api/skills")
       .then((res) => {
+        if (res.status === 401) {
+          router.replace("/admin/login?next=/admin/cv/upload");
+          return null;
+        }
         if (!res.ok) throw new Error("Falha ao carregar dicionário.");
         return res.json();
       })
@@ -42,11 +44,11 @@ function CVUploadContent() {
           message: "Não foi possível carregar o dicionário de skills.",
         });
       });
-  }, [secret]);
+  }, [router]);
 
   const handleUpload = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!file || !secret) {
+    if (!file) {
       setFeedback({ type: "error", message: "Selecione um arquivo PDF antes de enviar." });
       return;
     }
@@ -58,13 +60,17 @@ function CVUploadContent() {
     const formData = new FormData();
     formData.append("file", file);
     formData.append("title", title);
-    formData.append("secret", secret);
 
     try {
       const res = await fetch("/api/cv/upload", {
         method: "POST",
         body: formData,
       });
+
+      if (res.status === 401) {
+        router.replace("/admin/login?next=/admin/cv/upload");
+        return;
+      }
 
       const data = await res.json();
       if (res.ok && data.success) {
@@ -84,15 +90,19 @@ function CVUploadContent() {
   };
 
   const syncTags = async () => {
-    if (!uploadResult || !secret) return;
+    if (!uploadResult) return;
     setIsSyncing(true);
     setFeedback(null);
     try {
       const res = await fetch(`/api/cv/${uploadResult.cvId}/tags`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ skillIds: selectedSkills, secret }),
+        body: JSON.stringify({ skillIds: selectedSkills }),
       });
+      if (res.status === 401) {
+        router.replace("/admin/login?next=/admin/cv/upload");
+        return;
+      }
       if (!res.ok) {
         setFeedback({ type: "error", message: "Não foi possível sincronizar as tags." });
         return;
@@ -104,16 +114,6 @@ function CVUploadContent() {
       setIsSyncing(false);
     }
   };
-
-  if (!secret) {
-    return (
-      <div className="py-24 px-4 text-center space-y-3">
-        <AlertCircle className="w-12 h-12 mx-auto text-red-400" aria-hidden="true" />
-        <h1 className="text-2xl font-bold text-red-400">Acesso Negado</h1>
-        <p className="text-sm text-vscode-comment">Chave de acesso inválida ou não informada.</p>
-      </div>
-    );
-  }
 
   return (
     <div className="max-w-4xl mx-auto py-4 sm:py-6 space-y-6 animate-fade-up">
@@ -277,13 +277,5 @@ function CVUploadContent() {
         </div>
       )}
     </div>
-  );
-}
-
-export default function CVUpload() {
-  return (
-    <Suspense fallback={<div className="py-12 text-center text-sm text-vscode-comment">Carregando...</div>}>
-      <CVUploadContent />
-    </Suspense>
   );
 }

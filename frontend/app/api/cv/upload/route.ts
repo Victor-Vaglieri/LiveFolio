@@ -1,48 +1,80 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import pdf from 'pdf-parse-fork';
+import {
+  isAdminRequestAuthorized,
+  isValidPdfBuffer,
+  MAX_CV_UPLOAD_BYTES,
+} from '@/lib/adminAuth';
 
 export const dynamic = 'force-dynamic';
 
 export async function POST(req: Request) {
-
   try {
-    const formData = await req.formData();
-    const file = formData.get('file') as File;
-    const title = formData.get('title') as string;
-    const secret = formData.get('secret') as string;
-
-    const adminSecret = process.env.ADMIN_SECRET;
-    if (!adminSecret || secret !== adminSecret) {
+    if (!isAdminRequestAuthorized(req)) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    if (!file) {
-      return NextResponse.json({ error: 'Nenhum arquivo enviado' }, { status: 400 });
+    const formData = await req.formData();
+    const fileEntry = formData.get('file');
+    const titleEntry = formData.get('title');
+
+    if (!(fileEntry instanceof File)) {
+      return NextResponse.json(
+        { error: 'Nenhum arquivo enviado' },
+        { status: 400 }
+      );
     }
 
-    const buffer = Buffer.from(await file.arrayBuffer());
-    console.log(`[CV UPLOAD] Arquivo recebido: ${file.name}, Tamanho: ${buffer.length} bytes`);
+    if (fileEntry.size > MAX_CV_UPLOAD_BYTES) {
+      return NextResponse.json(
+        { error: 'Arquivo excede o limite de 10 MB' },
+        { status: 413 }
+      );
+    }
+
+    const buffer = Buffer.from(await fileEntry.arrayBuffer());
+    if (buffer.length > MAX_CV_UPLOAD_BYTES) {
+      return NextResponse.json(
+        { error: 'Arquivo excede o limite de 10 MB' },
+        { status: 413 }
+      );
+    }
+
+    if (!isValidPdfBuffer(buffer)) {
+      return NextResponse.json(
+        { error: 'Arquivo inválido: envie um PDF válido' },
+        { status: 400 }
+      );
+    }
+
+    const title =
+      typeof titleEntry === 'string' && titleEntry.trim().length > 0
+        ? titleEntry.trim()
+        : fileEntry.name;
 
     const pdfData = await pdf(buffer);
-    console.log(`[CV UPLOAD] Texto extraído com sucesso. Caracteres: ${pdfData.text.length}`);
     const extractedText = pdfData.text.toLowerCase();
 
     const cvResult = await db.query(
       'INSERT INTO cv_documents (title, file_name, pdf_data) VALUES ($1, $2, $3) RETURNING id',
-      [title || file.name, file.name, buffer]
+      [title, fileEntry.name, buffer]
     );
     const cvId = cvResult.rows[0].id;
 
-    const skillsDict = await db.query('SELECT id, name, search_terms FROM skills_dictionary');
-    
+    const skillsDict = await db.query(
+      'SELECT id, name, search_terms FROM skills_dictionary'
+    );
+
     const detectedSkillIds: string[] = [];
     const detectedSkillNames: string[] = [];
 
     for (const skill of skillsDict.rows) {
       const terms = skill.search_terms as string[];
-      const hasMatch = terms.some(term => extractedText.includes(term.toLowerCase()));
-      
+      const hasMatch = terms.some((term) =>
+        extractedText.includes(term.toLowerCase())
+      );
+
       if (hasMatch) {
         detectedSkillIds.push(skill.id);
         detectedSkillNames.push(skill.name);
@@ -61,12 +93,17 @@ export async function POST(req: Request) {
     return NextResponse.json({
       success: true,
       cvId,
-      fileName: file.name,
-      detectedSkills: detectedSkillNames
+      fileName: fileEntry.name,
+      detectedSkills: detectedSkillNames,
     });
-
-  } catch (error: any) {
-    console.error('[CV UPLOAD ERROR]', error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (err: unknown) {
+    console.error(
+      '[CV UPLOAD ERROR]',
+      err instanceof Error ? err.name : 'UnknownError'
+    );
+    return NextResponse.json(
+      { error: 'Internal server error' },
+      { status: 500 }
+    );
   }
 }

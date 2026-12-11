@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useEffect, useCallback, Suspense } from "react";
-import { useSearchParams } from "next/navigation";
+import { useState, useEffect, useCallback } from "react";
+import { useRouter } from "next/navigation";
 import { Plus, AlertCircle, CheckCircle2, Loader2, BookOpen, Pencil } from "lucide-react";
 
 interface Skill {
@@ -28,9 +28,8 @@ const SKILL_PALETTE = [
   "#E3B341",
 ];
 
-function SkillsDictionaryContent() {
-  const searchParams = useSearchParams();
-  const secret = searchParams.get("secret");
+export default function SkillsDictionary() {
+  const router = useRouter();
 
   const [skills, setSkills] = useState<Skill[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -45,10 +44,13 @@ function SkillsDictionaryContent() {
   const pickNextColor = (count: number) => SKILL_PALETTE[count % SKILL_PALETTE.length];
 
   const loadSkills = useCallback(async () => {
-    if (!secret) return;
     setIsLoading(true);
     try {
-      const res = await fetch(`/api/skills?secret=${encodeURIComponent(secret)}`);
+      const res = await fetch("/api/skills");
+      if (res.status === 401) {
+        router.replace("/admin/login?next=/admin/cv/skills");
+        return;
+      }
       if (!res.ok) {
         setFeedback({
           type: "error",
@@ -69,16 +71,15 @@ function SkillsDictionaryContent() {
     } finally {
       setIsLoading(false);
     }
-  }, [secret]);
+  }, [router]);
 
   useEffect(() => {
-    if (!secret) return;
     loadSkills();
-  }, [secret, loadSkills]);
+  }, [loadSkills]);
 
   const handleAddSkill = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newName.trim() || !newTerms.trim() || !secret) {
+    if (!newName.trim() || !newTerms.trim()) {
       setFeedback({
         type: "error",
         message: "Preencha o nome da skill e ao menos um termo de busca.",
@@ -103,9 +104,12 @@ function SkillsDictionaryContent() {
             name: newName.trim(),
             search_terms: termsArray,
             color: newColor,
-            secret,
           }),
         });
+        if (res.status === 401) {
+          router.replace("/admin/login?next=/admin/cv/skills");
+          return;
+        }
         if (!res.ok) {
           setFeedback({ type: "error", message: "Não foi possível atualizar a skill." });
           return;
@@ -123,9 +127,12 @@ function SkillsDictionaryContent() {
             name: newName.trim(),
             search_terms: termsArray,
             color: newColor,
-            secret,
           }),
         });
+        if (res.status === 401) {
+          router.replace("/admin/login?next=/admin/cv/skills");
+          return;
+        }
         if (!res.ok) {
           setFeedback({ type: "error", message: "Não foi possível adicionar a skill." });
           return;
@@ -157,16 +164,6 @@ function SkillsDictionaryContent() {
     setNewTerms("");
     setNewColor(pickNextColor(skills.length));
   };
-
-  if (!secret) {
-    return (
-      <div className="py-24 px-4 text-center space-y-3">
-        <AlertCircle className="w-12 h-12 mx-auto text-red-400" aria-hidden="true" />
-        <h1 className="text-2xl font-bold text-red-400">Acesso Negado</h1>
-        <p className="text-sm text-vscode-comment">Chave de acesso inválida ou não informada.</p>
-      </div>
-    );
-  }
 
   return (
     <div className="max-w-6xl mx-auto py-4 sm:py-6 space-y-8 animate-fade-up">
@@ -369,13 +366,5 @@ function SkillsDictionaryContent() {
         )}
       </section>
     </div>
-  );
-}
-
-export default function SkillsDictionary() {
-  return (
-    <Suspense fallback={<div className="py-12 text-center text-sm text-vscode-comment">Carregando...</div>}>
-      <SkillsDictionaryContent />
-    </Suspense>
   );
 }

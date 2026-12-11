@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useEffect, useCallback, Suspense } from "react";
-import { useSearchParams } from "next/navigation";
+import { useState, useEffect, useCallback } from "react";
+import { useRouter } from "next/navigation";
 import { Trash2, Eye, AlertCircle, CheckCircle2, Loader2, Tag } from "lucide-react";
 
 interface CV {
@@ -22,9 +22,8 @@ type Feedback = {
   message: string;
 } | null;
 
-function CVManageContent() {
-  const searchParams = useSearchParams();
-  const secret = searchParams.get("secret");
+export default function CVManage() {
+  const router = useRouter();
 
   const [cvs, setCvs] = useState<CV[]>([]);
   const [allSkills, setAllSkills] = useState<Skill[]>([]);
@@ -37,14 +36,17 @@ function CVManageContent() {
   const [feedback, setFeedback] = useState<Feedback>(null);
 
   const loadData = useCallback(async () => {
-    if (!secret) return;
     setIsLoading(true);
     try {
-      const encodedSecret = encodeURIComponent(secret);
       const [cvsRes, skillsRes] = await Promise.all([
-        fetch(`/api/cv?secret=${encodedSecret}`),
-        fetch(`/api/skills?secret=${encodedSecret}`),
+        fetch("/api/cv"),
+        fetch("/api/skills"),
       ]);
+
+      if (cvsRes.status === 401 || skillsRes.status === 401) {
+        router.replace("/admin/login?next=/admin/cv/manage");
+        return;
+      }
 
       if (!cvsRes.ok || !skillsRes.ok) {
         setFeedback({
@@ -67,21 +69,23 @@ function CVManageContent() {
     } finally {
       setIsLoading(false);
     }
-  }, [secret]);
+  }, [router]);
 
   useEffect(() => {
-    if (!secret) return;
     loadData();
-  }, [secret, loadData]);
+  }, [loadData]);
 
   const handleDelete = async (id: string) => {
-    if (!secret) return;
     setDeletingId(id);
     setFeedback(null);
     try {
-      const res = await fetch(`/api/cv/${id}?secret=${encodeURIComponent(secret)}`, {
+      const res = await fetch(`/api/cv/${id}`, {
         method: "DELETE",
       });
+      if (res.status === 401) {
+        router.replace("/admin/login?next=/admin/cv/manage");
+        return;
+      }
       if (!res.ok) {
         setFeedback({ type: "error", message: "Não foi possível excluir o currículo." });
         return;
@@ -110,8 +114,12 @@ function CVManageContent() {
       const res = await fetch(`/api/cv/${cvId}/tags`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ skillIds: selectedSkills, secret }),
+        body: JSON.stringify({ skillIds: selectedSkills }),
       });
+      if (res.status === 401) {
+        router.replace("/admin/login?next=/admin/cv/manage");
+        return;
+      }
       if (!res.ok) {
         setFeedback({ type: "error", message: "Não foi possível salvar as tags." });
         return;
@@ -125,16 +133,6 @@ function CVManageContent() {
       setIsSavingTags(false);
     }
   };
-
-  if (!secret) {
-    return (
-      <div className="py-24 px-4 text-center space-y-3">
-        <AlertCircle className="w-12 h-12 mx-auto text-red-400" aria-hidden="true" />
-        <h1 className="text-2xl font-bold text-red-400">Acesso Negado</h1>
-        <p className="text-sm text-vscode-comment">Chave de acesso inválida ou não informada.</p>
-      </div>
-    );
-  }
 
   return (
     <div className="max-w-6xl mx-auto py-4 sm:py-6 space-y-6 animate-fade-up">
@@ -196,7 +194,7 @@ function CVManageContent() {
 
                 <div className="flex items-center gap-1.5 shrink-0">
                   <a
-                    href={`/api/cv/${cv.id}/download?secret=${encodeURIComponent(secret)}`}
+                    href={`/api/cv/${cv.id}/download`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center justify-center w-9 h-9 hover:bg-vscode-highlight/15 rounded-md transition-colors text-vscode-comment hover:text-vscode-highlight focus-ring"
@@ -335,13 +333,5 @@ function CVManageContent() {
         </div>
       )}
     </div>
-  );
-}
-
-export default function CVManage() {
-  return (
-    <Suspense fallback={<div className="py-12 text-center text-sm text-vscode-comment">Carregando...</div>}>
-      <CVManageContent />
-    </Suspense>
   );
 }

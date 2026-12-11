@@ -1,20 +1,36 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
+import { isAdminRequestAuthorized } from '@/lib/adminAuth';
 
 export async function POST(
   req: Request,
   { params }: { params: { id: string } }
 ) {
   try {
-    const { skillIds, secret } = await req.json();
-
-    const adminSecret = process.env.ADMIN_SECRET;
-    if (!adminSecret || secret !== adminSecret) {
+    if (!isAdminRequestAuthorized(req)) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    if (!Array.isArray(skillIds)) {
-      return NextResponse.json({ error: 'skillIds deve ser um array' }, { status: 400 });
+    let body: unknown;
+    try {
+      body = await req.json();
+    } catch {
+      return NextResponse.json({ error: 'Invalid request body' }, { status: 400 });
+    }
+
+    const skillIds =
+      body && typeof body === 'object' && 'skillIds' in body
+        ? (body as { skillIds?: unknown }).skillIds
+        : undefined;
+
+    if (
+      !Array.isArray(skillIds) ||
+      !skillIds.every((id) => typeof id === 'string' && id.trim().length > 0)
+    ) {
+      return NextResponse.json(
+        { error: 'skillIds deve ser um array de strings válidas' },
+        { status: 400 }
+      );
     }
 
     await db.query('DELETE FROM cv_skills WHERE cv_id = $1', [params.id]);
@@ -27,7 +43,14 @@ export async function POST(
     }
 
     return NextResponse.json({ success: true });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (err: unknown) {
+    console.error(
+      '[CV TAGS ERROR]',
+      err instanceof Error ? err.name : 'UnknownError'
+    );
+    return NextResponse.json(
+      { error: 'Internal server error' },
+      { status: 500 }
+    );
   }
 }
