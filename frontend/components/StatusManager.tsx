@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { CheckCircle2, AlertCircle, Loader2 } from "lucide-react";
 
 interface Props {
@@ -9,7 +10,6 @@ interface Props {
   initialBio: string;
   initialRole: string;
   initialProjects: string;
-  secret: string;
 }
 
 type FeedbackState = {
@@ -23,8 +23,8 @@ export default function StatusManager({
   initialBio,
   initialRole,
   initialProjects,
-  secret,
 }: Props) {
+  const router = useRouter();
   const [status, setStatus] = useState(initialStatus);
   const [company, setCompany] = useState(initialCompany);
   const [bio, setBio] = useState(initialBio);
@@ -40,8 +40,13 @@ export default function StatusManager({
       const res = await fetch("/api/settings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ key, value, secret }),
+        body: JSON.stringify({ key, value }),
       });
+
+      if (res.status === 401) {
+        router.replace("/admin/login?next=/admin/tracking");
+        return;
+      }
 
       if (!res.ok) {
         let errorMsg = `Não foi possível salvar "${label}".`;

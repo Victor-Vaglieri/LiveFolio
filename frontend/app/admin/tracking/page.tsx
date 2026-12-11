@@ -1,9 +1,14 @@
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
-import { Table, BarChart2, ShieldCheck, Settings, Target } from "lucide-react";
+import { Table, BarChart2, ShieldCheck, Settings, Target, RefreshCw } from "lucide-react";
 import StatusManager from "@/components/StatusManager";
 import StatsChart from "@/components/StatsChart";
 import AdvancedStats from "@/components/AdvancedStats";
+import GitHubSyncControl from "@/components/GitHubSyncControl";
+import AdminLogoutButton from "@/components/AdminLogoutButton";
 import { getAllSettings, initSettingsTable } from "@/lib/settings";
+import { ADMIN_SESSION_COOKIE, verifySessionToken } from "@/lib/adminAuth";
 import Link from "next/link";
 
 export const dynamic = "force-dynamic";
@@ -89,23 +94,12 @@ async function getAdvancedStats() {
   };
 }
 
-export default async function AdminTracking({
-  searchParams,
-}: {
-  searchParams: { secret?: string };
-}) {
-  const secret = process.env.ADMIN_SECRET;
+export default async function AdminTracking() {
+  const cookieStore = cookies();
+  const token = cookieStore.get(ADMIN_SESSION_COOKIE)?.value;
 
-  if (!secret || searchParams.secret !== secret) {
-    return (
-      <div lang="pt-BR" className="flex items-center justify-center py-24 px-4">
-        <div className="text-center space-y-3 max-w-md">
-          <ShieldCheck className="w-12 h-12 mx-auto text-red-400" aria-hidden="true" />
-          <h1 className="text-2xl font-bold text-red-400">Acesso Negado</h1>
-          <p className="text-sm text-vscode-comment">Chave de acesso inválida ou não informada.</p>
-        </div>
-      </div>
-    );
+  if (!verifySessionToken(token, process.env.ADMIN_SECRET)) {
+    redirect("/admin/login?next=/admin/tracking");
   }
 
   try {
@@ -129,14 +123,26 @@ export default async function AdminTracking({
               Métricas de visitantes e configurações do portfólio.
             </p>
           </div>
-          <Link
-            href={`/admin/cv?secret=${encodeURIComponent(secret)}`}
-            className="inline-flex items-center justify-center gap-2 bg-vscode-highlight hover:bg-vscode-accentHover text-vscode-bg px-4 py-2 rounded-md text-sm font-semibold transition-colors duration-150 focus-ring shrink-0"
-          >
-            <Target size={18} aria-hidden="true" />
-            <span>Gerenciar CV ATS</span>
-          </Link>
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <Link
+              href="/admin/cv"
+              className="inline-flex items-center justify-center gap-2 bg-vscode-highlight hover:bg-vscode-accentHover text-vscode-bg px-4 py-2 rounded-md text-sm font-semibold transition-colors duration-150 focus-ring shrink-0"
+            >
+              <Target size={18} aria-hidden="true" />
+              <span>Gerenciar CV ATS</span>
+            </Link>
+            <AdminLogoutButton />
+          </div>
         </header>
+
+        {/* Sincronização GitHub */}
+        <section className="space-y-4">
+          <h2 className="text-lg font-semibold flex items-center gap-2 text-vscode-heading">
+            <RefreshCw className="w-5 h-5 text-vscode-highlight" aria-hidden="true" />
+            <span>Sincronização GitHub</span>
+          </h2>
+          <GitHubSyncControl />
+        </section>
 
         {/* Configurações do Sistema */}
         <section className="space-y-4">
@@ -150,7 +156,6 @@ export default async function AdminTracking({
             initialBio={settings.bio || ""}
             initialRole={settings.role || ""}
             initialProjects={settings.featured_projects || ""}
-            secret={secret}
           />
         </section>
 
@@ -233,19 +238,19 @@ export default async function AdminTracking({
         </section>
       </div>
     );
-  } catch (error) {
-    console.error("[ADMIN ERROR]", error);
+  } catch (err: unknown) {
+    console.error(
+      "[ADMIN TRACKING ERROR]",
+      err instanceof Error ? err.name : "UnknownError"
+    );
     return (
       <div lang="pt-BR" className="flex flex-col items-center justify-center py-20 px-4">
         <ShieldCheck className="w-12 h-12 text-red-400 mb-3" aria-hidden="true" />
         <h1 className="text-2xl font-bold text-vscode-heading mb-2">Erro no Banco de Dados</h1>
         <p className="text-sm text-vscode-comment text-center max-w-md">
-          Não foi possível conectar ao banco de dados. Verifique as variáveis de ambiente (DB_HOST,
-          DB_USER, etc.) e confirme se o serviço está ativo.
+          Não foi possível conectar ao banco de dados. Verifique as variáveis de ambiente e confirme
+          se o serviço está ativo.
         </p>
-        <pre className="mt-4 p-4 bg-vscode-sidebar border border-vscode-border rounded-lg text-xs font-mono text-red-400 max-w-full overflow-auto">
-          {error instanceof Error ? error.message : "Erro desconhecido"}
-        </pre>
       </div>
     );
   }
