@@ -2,7 +2,15 @@ package com.livefolio.backend.config;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.w3c.dom.Document;
+import org.w3c.dom.Element;
+import org.w3c.dom.Node;
+import org.w3c.dom.NodeList;
+import org.xml.sax.SAXException;
 
+import javax.xml.parsers.DocumentBuilder;
+import javax.xml.parsers.DocumentBuilderFactory;
+import javax.xml.parsers.ParserConfigurationException;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -24,6 +32,10 @@ class ProductionConfigTest {
     private static final Path DOCKERIGNORE = Path.of(".dockerignore");
     private static final Path DOCKER_COMPOSE = Path.of("../docker-compose.yml");
     private static final Path SYNC_GITHUB_WORKFLOW = Path.of("../.github/workflows/sync-github.yml");
+    private static final Path POM_XML = Path.of("pom.xml");
+    private static final Path GITHUB_EVENT_REPOSITORY_TEST =
+            Path.of("src/test/java/com/livefolio/backend/repository/GithubEventRepositoryTest.java");
+    private static final Path CI_WORKFLOW = Path.of("../.github/workflows/ci.yml");
 
     private static final Pattern NUMERIC_OR_PLACEHOLDER_DEFAULT = Pattern.compile("^(?:\\$\\{[^:}]+:(\\d+)}|(\\d+))$");
     private static final Pattern FROM_INSTRUCTION = Pattern.compile("(?i)^FROM\\s+(.+)$");
@@ -285,6 +297,191 @@ class ProductionConfigTest {
                 "sync-github.yml curl command must configure --max-time");
     }
 
+    @Test
+    @DisplayName("pom.xml should declare Testcontainers >= 1.21.4 only in test scope for Docker 29+ support")
+    void pomXmlShouldDeclareTestcontainersOnlyInTestScopeWithDocker29Support()
+            throws IOException, ParserConfigurationException, SAXException {
+        assertTrue(Files.exists(POM_XML), "java-backend/pom.xml must exist");
+
+        DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+        factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+        factory.setFeature("http://xml.org/sax/features/external-general-entities", false);
+        factory.setFeature("http://xml.org/sax/features/external-parameter-entities", false);
+        factory.setXIncludeAware(false);
+        factory.setExpandEntityReferences(false);
+
+        DocumentBuilder builder = factory.newDocumentBuilder();
+        Document document = builder.parse(POM_XML.toFile());
+        Element projectElement = document.getDocumentElement();
+        projectElement.normalize();
+
+        Element propertiesElement = firstDirectChildElement(projectElement, "properties");
+        assertNotNull(propertiesElement, "pom.xml must define <properties>");
+        Element testcontainersVersionElement = firstDirectChildElement(propertiesElement, "testcontainers.version");
+        assertNotNull(testcontainersVersionElement,
+                "pom.xml <properties> must explicitly define <testcontainers.version> (>= 1.21.4 for Docker 29+ compatibility)");
+
+        String tcVersion = testcontainersVersionElement.getTextContent().trim();
+        assertTrue(isSemanticVersionAtLeast(tcVersion, 1, 21, 4),
+                "testcontainers.version must be >= 1.21.4 for Docker Engine 29+ / API >= 1.44, found: " + tcVersion);
+
+        Element dependenciesElement = firstDirectChildElement(projectElement, "dependencies");
+        assertNotNull(dependenciesElement, "pom.xml must define <dependencies>");
+
+        boolean hasJunitJupiter = false;
+        boolean hasPostgresql = false;
+
+        NodeList depNodes = dependenciesElement.getChildNodes();
+        for (int i = 0; i < depNodes.getLength(); i++) {
+            Node node = depNodes.item(i);
+            if (node.getNodeType() != Node.ELEMENT_NODE || !"dependency".equals(node.getNodeName())) {
+                continue;
+            }
+            Element dep = (Element) node;
+            String groupId = directChildText(dep, "groupId");
+            String artifactId = directChildText(dep, "artifactId");
+            String scope = directChildText(dep, "scope");
+
+            if ("org.testcontainers".equals(groupId)
+                    || (groupId != null && groupId.startsWith("org.testcontainers."))) {
+                assertEquals("test", scope,
+                        "Testcontainers dependency " + groupId + ":" + artifactId
+                                + " must declare <scope>test</scope>");
+
+                if ("org.testcontainers".equals(groupId) && "junit-jupiter".equals(artifactId)) {
+                    hasJunitJupiter = true;
+                }
+                if ("org.testcontainers".equals(groupId) && "postgresql".equals(artifactId)) {
+                    hasPostgresql = true;
+                }
+            }
+        }
+
+        assertTrue(hasJunitJupiter,
+                "pom.xml must declare org.testcontainers:junit-jupiter dependency with <scope>test</scope>");
+        assertTrue(hasPostgresql,
+                "pom.xml must declare org.testcontainers:postgresql dependency with <scope>test</scope>");
+    }
+
+    @Test
+    @DisplayName("GithubEventRepositoryTest should use an isolated postgres:16-alpine Testcontainer and test all JSONB formats")
+    void githubEventRepositoryTestShouldUseIsolatedPostgresTestcontainer() throws IOException {
+        assertTrue(Files.exists(GITHUB_EVENT_REPOSITORY_TEST),
+                "GithubEventRepositoryTest.java must exist");
+
+        String rawSource = Files.readString(GITHUB_EVENT_REPOSITORY_TEST, StandardCharsets.UTF_8);
+        String activeSource = stripJavaComments(rawSource);
+
+        assertTrue(activeSource.contains("@DataJpaTest"),
+                "GithubEventRepositoryTest must declare @DataJpaTest");
+        assertTrue(activeSource.contains("@Testcontainers"),
+                "GithubEventRepositoryTest must declare @Testcontainers");
+        assertTrue(Pattern.compile("@AutoConfigureTestDatabase\\s*\\(\\s*replace\\s*=\\s*(?:AutoConfigureTestDatabase\\.)?Replace\\.NONE\\s*\\)")
+                        .matcher(activeSource).find(),
+                "GithubEventRepositoryTest must declare @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)");
+        assertTrue(activeSource.contains("PostgreSQLContainer"),
+                "GithubEventRepositoryTest must declare a PostgreSQLContainer");
+        assertTrue(activeSource.contains("\"postgres:16-alpine\""),
+                "GithubEventRepositoryTest PostgreSQLContainer must use postgres:16-alpine image");
+
+        assertTrue(activeSource.contains("@DynamicPropertySource"),
+                "GithubEventRepositoryTest must define a @DynamicPropertySource method");
+        assertTrue(activeSource.contains("\"spring.datasource.url\""),
+                "@DynamicPropertySource must override spring.datasource.url");
+        assertTrue(activeSource.contains("\"spring.datasource.username\""),
+                "@DynamicPropertySource must override spring.datasource.username");
+        assertTrue(activeSource.contains("\"spring.datasource.password\""),
+                "@DynamicPropertySource must override spring.datasource.password");
+        assertTrue(Pattern.compile("(?s)\"spring\\.jpa\\.hibernate\\.ddl-auto\"[^;)]*\"create-drop\"")
+                        .matcher(activeSource).find(),
+                "@DynamicPropertySource must set spring.jpa.hibernate.ddl-auto to create-drop");
+
+        assertFalse(activeSource.contains(".env"),
+                "GithubEventRepositoryTest must not reference .env");
+        assertFalse(activeSource.toLowerCase().contains("supabase"),
+                "GithubEventRepositoryTest must not reference Supabase or a real remote database");
+        assertFalse(activeSource.contains("DB_HOST"),
+                "GithubEventRepositoryTest must not depend on external DB_HOST");
+
+        assertTrue(activeSource.contains("existsByCommit"),
+                "GithubEventRepositoryTest must test existsByCommit");
+        assertTrue(Pattern.compile("(?:\\\\\"|\")after(?:\\\\\"|\")").matcher(activeSource).find(),
+                "GithubEventRepositoryTest must cover JSONB payload format with \"after\"");
+        assertTrue(Pattern.compile("(?:\\\\\"|\")head_commit(?:\\\\\"|\")").matcher(activeSource).find(),
+                "GithubEventRepositoryTest must cover JSONB payload format with \"head_commit\"");
+        assertTrue(Pattern.compile("(?:\\\\\"|\")payload(?:\\\\\"|\")").matcher(activeSource).find()
+                        && Pattern.compile("(?:\\\\\"|\")head(?:\\\\\"|\")").matcher(activeSource).find(),
+                "GithubEventRepositoryTest must cover JSONB payload format with \"payload\" -> \"head\"");
+        assertTrue(activeSource.contains("updateByCommit"),
+                "GithubEventRepositoryTest must test updateByCommit");
+        assertTrue(activeSource.contains("getCreatedAt"),
+                "GithubEventRepositoryTest must verify createdAt via getCreatedAt()");
+    }
+
+    @Test
+    @DisplayName(".github/workflows/ci.yml should run full backend and frontend checks without secrets")
+    void ciWorkflowShouldRunFullBackendAndFrontendChecksWithoutSecrets() throws IOException {
+        assertTrue(Files.exists(CI_WORKFLOW), ".github/workflows/ci.yml must exist");
+
+        String activeYaml = Files.readAllLines(CI_WORKFLOW, StandardCharsets.UTF_8).stream()
+                .map(ProductionConfigTest::stripYamlInlineComment)
+                .filter(line -> !line.isBlank())
+                .reduce((a, b) -> a + "\n" + b)
+                .orElse("");
+
+        assertTrue(Pattern.compile("(?m)^\\s*push\\s*:").matcher(activeYaml).find(),
+                "ci.yml must trigger on push");
+        assertTrue(Pattern.compile("(?s)\\bpush\\s*:.*?\\bmain\\b").matcher(activeYaml).find(),
+                "ci.yml push trigger must include main branch");
+        assertTrue(Pattern.compile("(?m)^\\s*pull_request\\s*:").matcher(activeYaml).find(),
+                "ci.yml must trigger on pull_request");
+
+        assertTrue(Pattern.compile("(?m)^\\s*permissions\\s*:").matcher(activeYaml).find(),
+                "ci.yml must declare explicit permissions");
+        assertTrue(Pattern.compile("(?m)^\\s*contents\\s*:\\s*read\\s*$").matcher(activeYaml).find(),
+                "ci.yml permissions must include contents: read");
+        assertFalse(Pattern.compile("(?i):\\s*write\\b").matcher(activeYaml).find(),
+                "ci.yml must not declare any write permissions");
+
+        assertTrue(Pattern.compile("(?m)^\\s*concurrency\\s*:").matcher(activeYaml).find(),
+                "ci.yml must configure concurrency");
+        assertTrue(Pattern.compile("(?m)^\\s*runs-on\\s*:\\s*ubuntu-latest\\s*$").matcher(activeYaml).find(),
+                "ci.yml jobs must use runs-on: ubuntu-latest");
+        assertTrue(Pattern.compile("(?m)^\\s*timeout-minutes\\s*:\\s*\\d+\\s*$").matcher(activeYaml).find(),
+                "ci.yml jobs must define timeout-minutes");
+
+        assertFalse(activeYaml.contains("secrets."),
+                "ci.yml must not reference GitHub Actions secrets.");
+        assertFalse(activeYaml.contains("!GithubEventRepositoryTest"),
+                "ci.yml must not exclude GithubEventRepositoryTest");
+        assertFalse(activeYaml.contains("-DskipTests"),
+                "ci.yml must not skip tests with -DskipTests");
+
+        assertTrue(Pattern.compile("java-version\\s*:\\s*['\"]?21['\"]?").matcher(activeYaml).find(),
+                "ci.yml backend job must setup Java 21");
+        assertTrue(Pattern.compile("(?m)^\\s*working-directory\\s*:\\s*java-backend\\s*$").matcher(activeYaml).find(),
+                "ci.yml backend job must set working-directory: java-backend");
+        assertTrue(Pattern.compile("\\bmvn\\s+-B\\s+(?:clean\\s+)?test\\b").matcher(activeYaml).find(),
+                "ci.yml backend job must run mvn -B clean test or mvn -B test");
+        assertTrue(Pattern.compile("\\bdocker\\s+build\\b[^\\r\\n]*java-backend").matcher(activeYaml).find(),
+                "ci.yml backend job must validate Docker image build pointing to java-backend");
+
+        assertTrue(Pattern.compile("node-version\\s*:\\s*['\"]?24['\"]?").matcher(activeYaml).find(),
+                "ci.yml frontend job must setup Node 24");
+        assertTrue(Pattern.compile("(?m)^\\s*working-directory\\s*:\\s*frontend\\s*$").matcher(activeYaml).find(),
+                "ci.yml frontend job must set working-directory: frontend");
+        assertTrue(activeYaml.contains("npm ci"),
+                "ci.yml frontend job must run npm ci");
+        assertTrue(activeYaml.contains("npm run lint"),
+                "ci.yml frontend job must run npm run lint");
+        assertTrue(activeYaml.contains("npx tsc --noEmit"),
+                "ci.yml frontend job must run npx tsc --noEmit");
+        assertTrue(activeYaml.contains("node --test tests/*.test.mjs"),
+                "ci.yml frontend job must run node --test tests/*.test.mjs");
+        assertTrue(activeYaml.contains("npm run build"),
+                "ci.yml frontend job must run npm run build");
+    }
+
     private static List<PropertyEntry> readActiveProperties(Path path) throws IOException {
         List<PropertyEntry> entries = new ArrayList<>();
         for (String rawLine : Files.readAllLines(path, StandardCharsets.UTF_8)) {
@@ -428,6 +625,108 @@ class ProductionConfigTest {
     private static String stripYamlInlineComment(String line) {
         int commentIdx = line.indexOf('#');
         return commentIdx >= 0 ? line.substring(0, commentIdx) : line;
+    }
+
+    private static Element firstDirectChildElement(Element parent, String tagName) {
+        NodeList children = parent.getChildNodes();
+        for (int i = 0; i < children.getLength(); i++) {
+            Node child = children.item(i);
+            if (child.getNodeType() == Node.ELEMENT_NODE && tagName.equals(child.getNodeName())) {
+                return (Element) child;
+            }
+        }
+        return null;
+    }
+
+    private static String directChildText(Element parent, String tagName) {
+        Element child = firstDirectChildElement(parent, tagName);
+        return child != null ? child.getTextContent().trim() : null;
+    }
+
+    private static boolean isSemanticVersionAtLeast(String version, int minMajor, int minMinor, int minPatch) {
+        Matcher matcher = Pattern.compile("^(\\d+)\\.(\\d+)\\.(\\d+)(?:[.-].*)?$").matcher(version.trim());
+        if (!matcher.matches()) {
+            return false;
+        }
+        int major = Integer.parseInt(matcher.group(1));
+        int minor = Integer.parseInt(matcher.group(2));
+        int patch = Integer.parseInt(matcher.group(3));
+
+        if (major != minMajor) {
+            return major > minMajor;
+        }
+        if (minor != minMinor) {
+            return minor > minMinor;
+        }
+        return patch >= minPatch;
+    }
+
+    private static String stripJavaComments(String source) {
+        StringBuilder out = new StringBuilder(source.length());
+        int len = source.length();
+        boolean inLineComment = false;
+        boolean inBlockComment = false;
+        boolean inString = false;
+        boolean inChar = false;
+
+        for (int i = 0; i < len; i++) {
+            char c = source.charAt(i);
+            char next = (i + 1 < len) ? source.charAt(i + 1) : '\0';
+
+            if (inLineComment) {
+                if (c == '\n' || c == '\r') {
+                    inLineComment = false;
+                    out.append(c);
+                }
+                continue;
+            }
+            if (inBlockComment) {
+                if (c == '*' && next == '/') {
+                    inBlockComment = false;
+                    i++;
+                    out.append(' ');
+                }
+                continue;
+            }
+            if (inString) {
+                out.append(c);
+                if (c == '\\' && i + 1 < len) {
+                    out.append(next);
+                    i++;
+                } else if (c == '"') {
+                    inString = false;
+                }
+                continue;
+            }
+            if (inChar) {
+                out.append(c);
+                if (c == '\\' && i + 1 < len) {
+                    out.append(next);
+                    i++;
+                } else if (c == '\'') {
+                    inChar = false;
+                }
+                continue;
+            }
+
+            if (c == '/' && next == '/') {
+                inLineComment = true;
+                i++;
+                continue;
+            }
+            if (c == '/' && next == '*') {
+                inBlockComment = true;
+                i++;
+                continue;
+            }
+            if (c == '"') {
+                inString = true;
+            } else if (c == '\'') {
+                inChar = true;
+            }
+            out.append(c);
+        }
+        return out.toString();
     }
 
     private record PropertyEntry(String key, String value) {
