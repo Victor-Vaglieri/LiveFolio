@@ -1,99 +1,104 @@
 import { BarChart3, Activity, Calendar } from "lucide-react";
 import SpotlightCard from "@/components/SpotlightCard";
 import MotionReveal from "@/components/MotionReveal";
+import {
+  ANALYTICS_TIMEZONE,
+  HOME_SUMMARY_SQL,
+  STATS_DAILY_7D_SQL,
+  STATS_RECENT_STREAM_SQL,
+  STATS_REPO_SQL,
+  buildLast7DaysSeries,
+  extractCommitMessage,
+  formatEventDate,
+  formatEventDayAndTime,
+  type DailySeriesPoint,
+} from "@/lib/githubAnalytics";
 
 export const dynamic = "force-dynamic";
 
-interface EventItem {
+interface StreamEventItem {
+  id: number;
   repo: string;
   author: string;
-  payload: any;
+  payload: Record<string, unknown>;
   commitCount: number;
-  timestamp: number;
+  eventTs: Date | string | null;
 }
 
-async function getUnifiedData() {
+interface UnifiedStatsData {
+  repoStats: [string, number][];
+  orderedDailyStats: DailySeriesPoint[];
+  totalCommits: number;
+  totalEvents: number;
+  trackedRepos: number;
+  latestEventDate: string | null;
+  recentEvents: StreamEventItem[];
+}
+
+async function getUnifiedData(): Promise<UnifiedStatsData> {
   try {
     const { db } = await import("@/lib/db");
-    const res = await db.query(`
-      SELECT repo, author, payload, created_at
-      FROM github_events
-      ORDER BY COALESCE(payload->>'created_at', payload->'head_commit'->>'timestamp', created_at::text) DESC
-      LIMIT 100
-    `);
+    const [repoRes, dailyRes, recentRes, summaryRes] = await Promise.all([
+      db.query(STATS_REPO_SQL),
+      db.query(STATS_DAILY_7D_SQL),
+      db.query(STATS_RECENT_STREAM_SQL),
+      db.query(HOME_SUMMARY_SQL),
+    ]);
 
-    const events: EventItem[] = res.rows.map((row) => {
-      const payload = row.payload || {};
-      const eventTime =
-        payload.created_at ||
-        (payload.head_commit && payload.head_commit.timestamp) ||
-        row.created_at;
+    const summaryRow = summaryRes.rows[0];
+    const totalEvents = Number(summaryRow?.total_events || 0);
+    const totalCommits = Number(summaryRow?.total_commits || 0);
+    const trackedRepos = Number(summaryRow?.tracked_repos || 0);
+    const latestEventDate = formatEventDate(summaryRow?.last_event_at, ANALYTICS_TIMEZONE);
 
-      let commitCount = 1;
-      try {
-        const commits = payload.commits || (payload.payload && payload.payload.commits) || [];
-        if (Array.isArray(commits) && commits.length > 0) {
-          commitCount = commits.length;
-        }
-      } catch {
-        // Ignore malformed commits array
+    const repoStats: [string, number][] = repoRes.rows
+      .filter((row) => Boolean(row.repo))
+      .map((row) => [String(row.repo), Number(row.commit_count || 0)]);
+
+    const dailyCountsByDateKey: Record<string, number> = {};
+    for (const row of dailyRes.rows) {
+      if (row.day_key) {
+        dailyCountsByDateKey[String(row.day_key)] = Number(row.commit_count || 0);
       }
+    }
+    const orderedDailyStats = buildLast7DaysSeries(
+      dailyCountsByDateKey,
+      new Date(),
+      ANALYTICS_TIMEZONE
+    );
 
-      return {
-        repo: row.repo,
-        author: row.author,
-        payload,
-        commitCount,
-        timestamp: new Date(eventTime).getTime() / 1000,
-      };
-    });
-
-    const repoStats: Record<string, number> = {};
-    const dailyStats: Record<string, number> = {};
-
-    const now = new Date();
-    const last7Days = new Array(7).fill(0).map((_, i) => {
-      const d = new Date(now);
-      d.setUTCDate(now.getUTCDate() - (6 - i));
-      return `${d.getUTCFullYear()}-${d.getUTCMonth() + 1}-${d.getUTCDate()}`;
-    });
-
-    const dateToDay: Record<string, string> = {};
-    const daysArr = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-
-    last7Days.forEach((dateStr) => {
-      const parts = dateStr.split("-");
-      const d = new Date(Date.UTC(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10)));
-      dateToDay[dateStr] = daysArr[d.getUTCDay()];
-      dailyStats[dateToDay[dateStr]] = 0;
-    });
-
-    events.forEach((event) => {
-      if (event.repo) {
-        repoStats[event.repo] = (repoStats[event.repo] || 0) + event.commitCount;
-      }
-
-      const eventDate = new Date(event.timestamp * 1000);
-      const dateKey = `${eventDate.getUTCFullYear()}-${eventDate.getUTCMonth() + 1}-${eventDate.getUTCDate()}`;
-
-      if (dateToDay[dateKey]) {
-        const dayName = dateToDay[dateKey];
-        dailyStats[dayName] = (dailyStats[dayName] || 0) + event.commitCount;
-      }
-    });
-
-    const orderedDailyStats = last7Days.map((dateStr) => ({
-      day: dateToDay[dateStr],
-      count: dailyStats[dateToDay[dateStr]] || 0,
+    const recentEvents: StreamEventItem[] = recentRes.rows.map((row) => ({
+      id: Number(row.id || 0),
+      repo: String(row.repo || ""),
+      author: String(row.author || ""),
+      payload: (row.payload && typeof row.payload === "object" ? row.payload : {}) as Record<
+        string,
+        unknown
+      >,
+      commitCount: Number(row.commit_count || 1),
+      eventTs: row.event_ts ?? null,
     }));
 
-    const sortedRepoStats = Object.entries(repoStats).sort((a, b) => b[1] - a[1]);
-    const totalCommits = events.reduce((acc, e) => acc + e.commitCount, 0);
-
-    return { repoStats: sortedRepoStats, orderedDailyStats, total: totalCommits, events };
+    return {
+      repoStats,
+      orderedDailyStats,
+      totalCommits,
+      totalEvents,
+      trackedRepos: trackedRepos || repoStats.length,
+      latestEventDate,
+      recentEvents,
+    };
   } catch (e) {
     console.error("Stats UnifiedData Error:", e);
-    return { repoStats: [], orderedDailyStats: [], total: 0, events: [] as EventItem[] };
+    return {
+      repoStats: [],
+      orderedDailyStats: buildLast7DaysSeries({}, new Date(), ANALYTICS_TIMEZONE),
+      totalCommits: 0,
+      totalEvents: 0,
+      trackedRepos: 0,
+      latestEventDate: null,
+      recentEvents: [],
+    };
   }
 }
 
@@ -109,29 +114,29 @@ const STAGGER_CLASSES = [
 ];
 
 export default async function StatsPage() {
-  const { repoStats, orderedDailyStats, total, events } = await getUnifiedData();
+  const {
+    repoStats,
+    orderedDailyStats,
+    totalCommits,
+    totalEvents,
+    trackedRepos,
+    latestEventDate,
+    recentEvents,
+  } = await getUnifiedData();
   const topRepos = repoStats.slice(0, 8);
   const maxRepoCount = Math.max(...topRepos.map(([, count]) => count), 1);
   const totalLast7Days = orderedDailyStats.reduce((acc, d) => acc + d.count, 0);
   const maxDaily = Math.max(...orderedDailyStats.map((d) => d.count), 1);
-  const latestEventDate =
-    events.length > 0 && !Number.isNaN(events[0].timestamp)
-      ? new Date(events[0].timestamp * 1000).toLocaleDateString("en-US", {
-          month: "short",
-          day: "numeric",
-          year: "numeric",
-        })
-      : null;
 
   const kpis = [
     {
-      label: "Sampled Commits",
-      value: String(total),
+      label: "Total Commits",
+      value: String(totalCommits),
       dotColor: "bg-vscode-highlight",
     },
     {
       label: "Active Repositories",
-      value: String(repoStats.length),
+      value: String(trackedRepos),
       dotColor: "bg-sky-400",
     },
     {
@@ -160,13 +165,13 @@ export default async function StatsPage() {
               Activity &amp; Workload Analytics
             </h1>
             <p className="text-sm text-vscode-comment mt-1">
-              Commit distribution and recent push stream based on the latest 100 ingested webhook events.
+              Full-history commit distribution across all ingested webhook events and recent push stream.
             </p>
           </div>
-          {total > 0 && (
+          {totalEvents > 0 && (
             <div className="text-xs font-mono tabular-nums text-vscode-comment shrink-0 bg-vscode-sidebar/80 border border-vscode-border px-3 py-1 rounded-md">
-              Sample window: <span className="text-vscode-heading font-semibold">{events.length}</span>{" "}
-              {events.length === 1 ? "event" : "events"}
+              All-time window: <span className="text-vscode-heading font-semibold">{totalEvents}</span>{" "}
+              {totalEvents === 1 ? "event" : "events"}
             </div>
           )}
         </div>
@@ -205,7 +210,7 @@ export default async function StatsPage() {
             {topRepos.length > 0 ? (
               <div className="space-y-1.5">
                 {topRepos.map(([name, count], idx) => {
-                  const sharePercent = total > 0 ? Math.round((count / total) * 100) : 0;
+                  const sharePercent = totalCommits > 0 ? Math.round((count / totalCommits) * 100) : 0;
                   const barWidth = (count / maxRepoCount) * 100;
                   const isLeader = idx === 0;
 
@@ -259,7 +264,7 @@ export default async function StatsPage() {
                   const isPeak = stat.count === maxDaily && stat.count > 0;
                   return (
                     <div
-                      key={stat.day}
+                      key={stat.dateKey}
                       className="group space-y-1.5 rounded-md px-2.5 py-2 -mx-2.5 hover:bg-vscode-surface2/55 transition-colors duration-150"
                     >
                       <div className="flex justify-between items-baseline text-sm font-mono tabular-nums">
@@ -309,42 +314,24 @@ export default async function StatsPage() {
               <Activity size={14} className="text-vscode-success" aria-hidden="true" />
               System Event Stream
             </h2>
-            {events.length > 0 && (
+            {recentEvents.length > 0 && (
               <span className="text-[11px] font-mono text-vscode-comment">
-                latest {Math.min(events.length, 6)} events
+                latest {Math.min(recentEvents.length, 6)} events
               </span>
             )}
           </div>
 
-          {events.length > 0 ? (
+          {recentEvents.length > 0 ? (
             <div className="space-y-2.5">
-              {events.slice(0, 6).map((event, idx) => {
-                const date = new Date(event.timestamp * 1000);
-                const timeStr = date.toLocaleTimeString("en-US", {
-                  hour12: false,
-                  hour: "2-digit",
-                  minute: "2-digit",
-                });
-                const dayStr = date.toLocaleDateString("en-US", {
-                  month: "short",
-                  day: "numeric",
-                });
-
-                let message = "System update pushed";
-                try {
-                  const commits = event.payload?.commits || event.payload?.payload?.commits || [];
-                  if (commits.length > 0 && commits[0].message) {
-                    message = commits[0].message.split("\n")[0];
-                  }
-                } catch {
-                  // Keep fallback message
-                }
+              {recentEvents.slice(0, 6).map((event, idx) => {
+                const { dayStr, timeStr } = formatEventDayAndTime(event.eventTs, ANALYTICS_TIMEZONE);
+                const message = extractCommitMessage(event.payload, "System update pushed");
 
                 const extraCommits = event.commitCount - 1;
 
                 return (
                   <MotionReveal
-                    key={`${event.repo}-${event.timestamp}-${idx}`}
+                    key={`${event.repo}-${event.id}-${idx}`}
                     delay={idx * 40}
                   >
                     <div className="surface-card-inset group flex flex-col md:flex-row md:items-center gap-2 md:gap-4 p-3.5 rounded-md hover:border-vscode-highlight/45 hover:bg-vscode-surface2/60 transition-colors duration-150">

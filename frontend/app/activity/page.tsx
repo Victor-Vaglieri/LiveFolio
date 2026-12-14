@@ -3,17 +3,36 @@ import { trackVisit } from "@/lib/tracking";
 import { Terminal, FolderGit2, Cpu } from "lucide-react";
 import { getRepoStack } from "@/lib/stacks";
 import MotionReveal from "@/components/MotionReveal";
+import {
+  ACTIVITY_EVENTS_SQL,
+  ACTIVITY_SUMMARY_SQL,
+  ANALYTICS_TIMEZONE,
+  extractCommitMessage,
+  formatActivityTimestamp,
+} from "@/lib/githubAnalytics";
 
 export const dynamic = "force-dynamic";
 
 const GITHUB_USERNAME = process.env.GITHUB_USERNAME || "Victor-Vaglieri";
 
 interface ActivityEvent {
+  id: number;
   repo: string;
   author: string;
   branch: string;
   message: string;
-  timestamp: number;
+  eventTs: Date | string | null;
+}
+
+interface RepoActivityGroup {
+  repo: string;
+  repoTotalEvents: number;
+  repoEvents: ActivityEvent[];
+}
+
+interface ActivityData {
+  totalEvents: number;
+  repoGroups: RepoActivityGroup[];
 }
 
 async function getRepoLanguages(repoFullName: string): Promise<string[]> {
@@ -43,46 +62,52 @@ async function getRepoLanguages(repoFullName: string): Promise<string[]> {
   }
 }
 
-async function getLatestEvents(): Promise<ActivityEvent[]> {
+async function getActivityData(): Promise<ActivityData> {
   try {
-    const res = await db.query(`
-      SELECT repo, author, branch, payload, created_at as db_timestamp
-      FROM github_events
-      ORDER BY COALESCE(payload->>'created_at', payload->'head_commit'->>'timestamp', created_at::text) DESC
-      LIMIT 100
-    `);
+    const [summaryRes, eventsRes] = await Promise.all([
+      db.query(ACTIVITY_SUMMARY_SQL),
+      db.query(ACTIVITY_EVENTS_SQL),
+    ]);
 
-    return res.rows.map((row) => {
-      const p = row.payload;
+    const totalEvents = Number(summaryRes.rows[0]?.total_events || 0);
+    const groupedMap = new Map<string, RepoActivityGroup>();
 
-      const message =
-        p?.head_commit?.message ||
-        p?.payload?.commits?.[0]?.message ||
-        p?.commits?.[0]?.message ||
-        p?.message ||
-        (p?.payload?.head ? `Push: ${p.payload.head.substring(0, 7)}` : null) ||
-        (p?.head ? `Push: ${p.head.substring(0, 7)}` : null) ||
-        "Initial commit or system event";
+    for (const row of eventsRes.rows) {
+      const repo = String(row.repo || "");
+      if (!repo) continue;
 
-      const rawDate =
-        p?.created_at ||
-        (p?.head_commit && p.head_commit.timestamp) ||
-        p?.pushed_at ||
-        row.db_timestamp;
-
-      const timestamp = new Date(rawDate).getTime() / 1000;
-
-      return {
-        repo: row.repo,
-        author: row.author,
-        branch: row.branch || "main",
-        message,
-        timestamp,
+      const repoTotalEvents = Number(row.repo_total_events || 0);
+      const event: ActivityEvent = {
+        id: Number(row.id || 0),
+        repo,
+        author: String(row.author || ""),
+        branch: String(row.branch || "main"),
+        message: extractCommitMessage(row.payload),
+        eventTs: row.event_ts ?? null,
       };
-    });
+
+      const existing = groupedMap.get(repo);
+      if (existing) {
+        existing.repoEvents.push(event);
+      } else {
+        groupedMap.set(repo, {
+          repo,
+          repoTotalEvents,
+          repoEvents: [event],
+        });
+      }
+    }
+
+    return {
+      totalEvents,
+      repoGroups: Array.from(groupedMap.values()),
+    };
   } catch (e) {
     console.error("[ERROR] Failed to fetch events from PostgreSQL:", e);
-    return [];
+    return {
+      totalEvents: 0,
+      repoGroups: [],
+    };
   }
 }
 
@@ -94,19 +119,17 @@ export default async function ActivityPage({
   const source = searchParams.ref || searchParams.source || null;
   await trackVisit(source, "/activity");
 
-  const allEvents = await getLatestEvents();
-  const sortedEvents = allEvents.sort((a, b) => b.timestamp - a.timestamp);
-
-  const groupedEvents = sortedEvents.reduce<Record<string, ActivityEvent[]>>((acc, event) => {
-    if (!acc[event.repo]) acc[event.repo] = [];
-    acc[event.repo].push(event);
-    return acc;
-  }, {});
+  const { totalEvents, repoGroups } = await getActivityData();
 
   const repoEntries = await Promise.all(
-    Object.entries(groupedEvents).map(async ([repo, repoEvents]) => {
-      const stack = await getRepoLanguages(repo);
-      return { repo, repoEvents, stack };
+    repoGroups.map(async (group) => {
+      const stack = await getRepoLanguages(group.repo);
+      return {
+        repo: group.repo,
+        repoTotalEvents: group.repoTotalEvents,
+        repoEvents: group.repoEvents,
+        stack,
+      };
     })
   );
 
@@ -125,7 +148,7 @@ export default async function ActivityPage({
           <span className="mx-2 text-vscode-border">|</span>
           <span className="text-sky-300">records:</span>{" "}
           <span className="tabular-nums text-vscode-heading font-semibold">
-            {sortedEvents.length}
+            {totalEvents}
           </span>
         </p>
       </header>
@@ -139,7 +162,7 @@ export default async function ActivityPage({
           </div>
         )}
 
-        {repoEntries.map(({ repo, repoEvents, stack }, repoIdx) => (
+        {repoEntries.map(({ repo, repoTotalEvents, repoEvents, stack }, repoIdx) => (
           <section key={repo} className="space-y-4">
             <MotionReveal delay={Math.min(repoIdx, 4) * 50}>
               <div className="surface-card relative overflow-hidden p-4 sm:p-5 rounded-lg space-y-3">
@@ -158,7 +181,7 @@ export default async function ActivityPage({
                     </h2>
                   </div>
                   <span className="text-xs font-mono tabular-nums font-medium bg-vscode-highlight/15 text-sky-300 border border-vscode-highlight/35 px-2.5 py-0.5 rounded-md shrink-0">
-                    {repoEvents.length} {repoEvents.length === 1 ? "event" : "events"}
+                    {repoTotalEvents} {repoTotalEvents === 1 ? "event" : "events"}
                   </span>
                 </div>
 
@@ -196,7 +219,7 @@ export default async function ActivityPage({
 
                 return (
                   <MotionReveal
-                    key={`${repo}-${event.timestamp}-${i}`}
+                    key={`${repo}-${event.id}-${i}`}
                     as="article"
                     delay={Math.min(i, 6) * 45}
                     className="surface-card group relative p-4 rounded-lg hover:bg-vscode-surface2/65 hover:border-vscode-highlight/45 transition-colors duration-150"
@@ -223,16 +246,7 @@ export default async function ActivityPage({
                     <div className="flex flex-col gap-2 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap font-mono text-xs tabular-nums">
                         <time className="text-vscode-success font-medium">
-                          [
-                          {new Date(event.timestamp * 1000).toLocaleString("en-US", {
-                            month: "short",
-                            day: "2-digit",
-                            year: "numeric",
-                            hour: "2-digit",
-                            minute: "2-digit",
-                            hour12: false,
-                          })}
-                          ]
+                          [{formatActivityTimestamp(event.eventTs, ANALYTICS_TIMEZONE)}]
                         </time>
                         <span className="text-vscode-string font-medium">@{event.author}</span>
                         <span className="text-vscode-comment">pushed to</span>
@@ -249,10 +263,10 @@ export default async function ActivityPage({
                 );
               })}
 
-              {repoEvents.length > 10 && (
+              {repoTotalEvents > repoEvents.length && (
                 <p className="text-xs font-mono text-vscode-comment pl-2 pt-1">
-                  ...and {repoEvents.length - 10} earlier{" "}
-                  {repoEvents.length - 10 === 1 ? "event" : "events"} omitted.
+                  ...and {repoTotalEvents - repoEvents.length} earlier{" "}
+                  {repoTotalEvents - repoEvents.length === 1 ? "event" : "events"} omitted.
                 </p>
               )}
             </div>

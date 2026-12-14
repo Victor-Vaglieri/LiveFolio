@@ -22,6 +22,11 @@ import { trackVisit } from "@/lib/tracking";
 import { getAllSettings, initSettingsTable } from "@/lib/settings";
 import SpotlightCard from "@/components/SpotlightCard";
 import MotionReveal from "@/components/MotionReveal";
+import {
+  ANALYTICS_TIMEZONE,
+  HOME_REPO_STATS_SQL,
+  HOME_SUMMARY_SQL,
+} from "@/lib/githubAnalytics";
 
 export const dynamic = "force-dynamic";
 
@@ -40,7 +45,7 @@ interface Certificate {
 
 interface TelemetryData {
   repoStats: [string, number][];
-  recentCommits: number;
+  totalCommits: number;
   totalEvents: number;
   trackedRepos: number;
   lastEventAt: string | null;
@@ -133,73 +138,39 @@ async function getSkillsFromREADME() {
 
 async function getTelemetryData(): Promise<TelemetryData> {
   try {
-    const [summaryRes, recentRes] = await Promise.all([
-      db.query(`
-        SELECT
-          COUNT(*)::int AS total_events,
-          COUNT(DISTINCT repo)::int AS tracked_repos,
-          MAX(created_at) AS last_event_at
-        FROM github_events
-      `),
-      db.query(`
-        SELECT repo, payload, created_at
-        FROM github_events
-        ORDER BY created_at DESC
-        LIMIT 100
-      `),
+    const [summaryRes, repoStatsRes] = await Promise.all([
+      db.query(HOME_SUMMARY_SQL),
+      db.query(HOME_REPO_STATS_SQL),
     ]);
 
     const summary = summaryRes.rows[0];
     const totalEvents = Number(summary?.total_events || 0);
+    const totalCommits = Number(summary?.total_commits || 0);
     const trackedRepos = Number(summary?.tracked_repos || 0);
 
-    const repoMap: Record<string, number> = {};
-    let recentCommits = 0;
-    let latestTimestampMs = summary?.last_event_at
-      ? new Date(summary.last_event_at).getTime()
-      : 0;
+    const rawLastEventAt = summary?.last_event_at;
+    const parsedLastEventAt = rawLastEventAt ? new Date(rawLastEventAt) : null;
+    const lastEventAt =
+      parsedLastEventAt && !Number.isNaN(parsedLastEventAt.getTime())
+        ? parsedLastEventAt.toISOString()
+        : null;
 
-    recentRes.rows.forEach((row) => {
-      let commitCount = 1;
-      try {
-        const payload = row.payload || {};
-        const commits = payload.commits || (payload.payload && payload.payload.commits) || [];
-        if (Array.isArray(commits) && commits.length > 0) {
-          commitCount = commits.length;
-        }
-        const rawDate =
-          payload.created_at ||
-          (payload.head_commit && payload.head_commit.timestamp) ||
-          payload.pushed_at ||
-          row.created_at;
-        const ts = new Date(rawDate).getTime();
-        if (!Number.isNaN(ts) && ts > latestTimestampMs) {
-          latestTimestampMs = ts;
-        }
-      } catch {
-        // Ignore malformed payload timestamp
-      }
-
-      if (row.repo) {
-        repoMap[row.repo] = (repoMap[row.repo] || 0) + commitCount;
-        recentCommits += commitCount;
-      }
-    });
-
-    const sortedRepos = Object.entries(repoMap).sort((a, b) => b[1] - a[1]);
+    const repoStats: [string, number][] = repoStatsRes.rows
+      .filter((row) => Boolean(row.repo))
+      .map((row) => [String(row.repo), Number(row.commit_count || 0)]);
 
     return {
-      repoStats: sortedRepos,
-      recentCommits,
+      repoStats,
+      totalCommits,
       totalEvents,
       trackedRepos,
-      lastEventAt: latestTimestampMs > 0 ? new Date(latestTimestampMs).toISOString() : null,
+      lastEventAt,
     };
   } catch (e) {
     console.error("TelemetryData Error:", e);
     return {
       repoStats: [],
-      recentCommits: 0,
+      totalCommits: 0,
       totalEvents: 0,
       trackedRepos: 0,
       lastEventAt: null,
@@ -221,7 +192,12 @@ function formatRelativeTime(isoDate: string | null): string {
   const diffDays = Math.floor(diffHours / 24);
   if (diffDays < 30) return `${diffDays}d ago`;
 
-  return date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  return date.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    timeZone: ANALYTICS_TIMEZONE,
+  });
 }
 
 const STAGGER_CLASSES = [
@@ -714,7 +690,7 @@ export default async function HomePage({
             <div className="surface-card h-full p-5 rounded-lg space-y-4">
               <h3 className="text-xs font-semibold text-vscode-comment uppercase tracking-wider flex items-center gap-2">
                 <BarChart3 size={14} className="text-vscode-highlight" aria-hidden="true" />
-                Recent Repository Activity (Last 100 Events)
+                Repository Activity (All-Time)
               </h3>
 
               {topRepos.length > 0 ? (
@@ -795,10 +771,10 @@ export default async function HomePage({
                 <SpotlightCard className="p-4 rounded-md bg-vscode-bg/80">
                   <div className="relative z-10 flex items-center gap-1.5 text-xs text-vscode-comment">
                     <span className="w-1.5 h-1.5 rounded-full bg-amber-400" aria-hidden="true" />
-                    <span>Recent Commits</span>
+                    <span>Total Commits</span>
                   </div>
                   <span className="relative z-10 text-2xl font-bold font-mono tabular-nums text-vscode-heading mt-1.5 block">
-                    {telemetry.recentCommits}
+                    {telemetry.totalCommits}
                   </span>
                 </SpotlightCard>
               </div>
