@@ -78,8 +78,8 @@ class ProductionConfigTest {
 
         List<String> ddlAutoValues = valuesForKey(entries, "spring.jpa.hibernate.ddl-auto");
         assertEquals(1, ddlAutoValues.size(), "spring.jpa.hibernate.ddl-auto must remain defined");
-        assertEquals("update", ddlAutoValues.get(0),
-                "spring.jpa.hibernate.ddl-auto must remain update in Stage 1 (validate belongs to Stage 4)");
+        assertEquals("${JPA_DDL_AUTO:validate}", ddlAutoValues.get(0),
+                "spring.jpa.hibernate.ddl-auto must default to validate via ${JPA_DDL_AUTO:validate} in production");
     }
 
     @Test
@@ -195,6 +195,28 @@ class ProductionConfigTest {
 
         assertFalse(hasAppBindMount,
                 "java-backend service in docker-compose.yml must not mount ./java-backend:/app over /app/app.jar");
+    }
+
+    @Test
+    @DisplayName("docker-compose.yml java-backend service should set JPA_DDL_AUTO=${JPA_DDL_AUTO:-update} for local bootstrap")
+    void dockerComposeShouldConfigureLocalJpaDdlAutoFallback() throws IOException {
+        assertTrue(Files.exists(DOCKER_COMPOSE), "Root docker-compose.yml must exist");
+        List<String> lines = Files.readAllLines(DOCKER_COMPOSE, StandardCharsets.UTF_8);
+
+        List<String> javaBackendBlock = extractComposeServiceBlock(lines, "java-backend");
+        assertFalse(javaBackendBlock.isEmpty(), "docker-compose.yml must contain a java-backend service block");
+
+        boolean setsLocalDdlAuto = javaBackendBlock.stream()
+                .map(ProductionConfigTest::stripYamlInlineComment)
+                .map(String::trim)
+                .filter(line -> !line.isEmpty())
+                .anyMatch(line -> line.equals("- JPA_DDL_AUTO=${JPA_DDL_AUTO:-update}")
+                        || line.equals("JPA_DDL_AUTO: ${JPA_DDL_AUTO:-update}")
+                        || line.equals("JPA_DDL_AUTO: \"${JPA_DDL_AUTO:-update}\"")
+                        || line.equals("JPA_DDL_AUTO: '${JPA_DDL_AUTO:-update}'"));
+
+        assertTrue(setsLocalDdlAuto,
+                "java-backend service in docker-compose.yml must define JPA_DDL_AUTO=${JPA_DDL_AUTO:-update} in environment");
     }
 
     @Test
